@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Profils tuteurs — KALYTRON Learning{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('admin') }}">← Retour au centre de gestion</a>
+<header class="page-heading tutor-review-page-heading">
+  <div><span class="eyebrow">GESTION DES TUTEURS</span><h1>Vérification des profils</h1><p class="muted">Lis la présentation et les qualifications, puis prends une décision. Chaque décision est journalisée.</p></div>
+</header>
+<div class="tutor-profile-review-grid">
+{% for p in profiles %}
+<section class="panel tutor-profile-review-card">
+  <header class="tutor-review-card-header">
+    <div><h2>{{ p.display_name }}</h2><p class="muted">Profil de tuteur · soumis pour vérification</p></div>
+    <span class="status-pill status-{{ p.status|replace('_','-') }}">{{ {'pending_review':'À examiner','approved':'Approuvé','rejected':'Refusé'}.get(p.status,p.status) }}</span>
+  </header>
+  {% if p.headline %}<p class="tutor-review-headline">{{ p.headline }}</p>{% endif %}
+  {% if p.subjects %}<div class="tutor-review-field"><span class="tutor-field-label">MATIÈRES ET NIVEAUX</span><p>{{ p.subjects }}</p></div>{% endif %}
+  <div class="tutor-review-field"><span class="tutor-field-label">PRÉSENTATION</span><div class="tutor-review-long-copy">{{ p.bio or 'Aucune présentation fournie.' }}</div></div>
+  <details class="tutor-review-qualifications"><summary>Afficher les diplômes et qualifications</summary><div class="tutor-review-long-copy">{{ p.qualifications or 'Aucune qualification renseignée.' }}</div></details>
+  {% if p.status=='pending_review' %}
+  <div class="actions tutor-review-decision-actions">
+    {% for d in ['approve','reject'] %}
+    <form method="post" action="{{ url_for('review_tutor_profile',user_id=p.user_id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="button {{ 'primary' if d=='approve' else 'danger-button' }}" name="decision" value="{{ d }}">{{ 'Approuver le profil' if d=='approve' else 'Refuser le profil' }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<div class="empty-state"><h2>Aucun profil à examiner</h2><p>Les nouveaux profils en attente de validation apparaîtront ici.</p></div>
+{% endfor %}
+</div>
+{% endblock %}

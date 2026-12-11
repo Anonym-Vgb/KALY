@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{{ course.title }} — KALYTRON Learning{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('courses') }}">← Retour au catalogue</a>
+<section class="course-hero">
+  <span class="subject-chip">{{ course.subject }} · {{ course.level }}</span>
+  <h1>{{ course.title }}</h1><p class="lead">{{ course.summary }}</p>
+  <div class="course-meta"><span>Par <a href="{{ url_for('public_profile',user_id=course.teacher_id) }}">{{ course.teacher_name }}</a></span><span>{{ course.semester or 'Parcours académique' }}</span><span class="status-pill status-{{ course.status }}">{{ course.status }}</span></div>
+  {% if course.description %}<div class="prose">{{ course.description | e | replace('\n','<br>') | safe }}</div>{% endif %}
+</section>
+<section class="panel course-preview-panel" id="apercu-cours">
+  <div class="section-heading"><div><span class="eyebrow">AVANT DE T’ENGAGER</span><h2>Aperçu du cours</h2><p class="muted">Regarde la présentation et examine le programme avant de payer ou de demander l’accès.</p></div></div>
+  {% if preview_video %}
+    <video class="course-preview-video" controls preload="metadata" playsinline poster="" aria-label="Vidéo de présentation de {{ course.title }}"><source src="{{ url_for('course_preview_video',course_id=course.id) }}" type="{{ preview_video.mime_type }}">Ton navigateur ne peut pas lire cette vidéo. <a href="{{ url_for('course_preview_video',course_id=course.id) }}">Ouvrir la vidéo</a>.</video>
+    {% if preview_video.status=='certified' %}<p><span class="media-certification">✓ Présentation vérifiée : {{ preview_video.certification_label }}</span></p>{% else %}<p class="fineprint">Présentation déposée ; vérification de qualité en cours.</p>{% endif %}
+  {% else %}<div class="notice"><strong>Aperçu vidéo indisponible</strong><span>Le responsable du cours doit déposer une vidéo de présentation afin que les élèves puissent apprécier son contenu avant achat.</span></div>{% endif %}
+  <div class="preview-summary-grid"><div><small>Enseignant</small><strong>{{ course.teacher_name }}</strong></div><div><small>Leçons publiées</small><strong>{{ preview_lessons|length }}{% if preview_lessons|length>=12 %}+{% endif %}</strong></div><div><small>Niveau</small><strong>{{ course.level }}</strong></div>
+  {% if commercial_enabled and commercial_listing %}<div><small>Prix du cours complet</small><strong>{{ commercial_listing.price_tokens }} jetons</strong><small>{{ commercial_listing.price_tokens * token_price_fcfa }} FCFA au taux actuel</small></div>{% elif course.access_type=='tokens' %}<div><small>Coût d’accès indiqué</small><strong>{{ course.token_cost }} jetons</strong><small>{{ course.token_cost * token_price_fcfa }} FCFA indicatifs</small></div>{% else %}<div><small>Accès</small><strong>{{ 'Sur autorisation' if course.access_type=='restricted' else 'Accès du campus' }}</strong></div>{% endif %}</div>
+  <h3>Programme annoncé</h3>
+  {% if preview_lessons %}<ol class="course-preview-list">{% for item in preview_lessons %}<li><strong>{{ item.title }}</strong>{% if item.objectives %}<p>{{ item.objectives[:240] }}</p>{% endif %}</li>{% endfor %}</ol>{% else %}<p class="muted">Le programme détaillé apparaîtra ici dès que des leçons seront publiées.</p>{% endif %}
+  {% if preview_resources %}<h3>Ressources annoncées</h3><ul class="course-preview-resources">{% for r in preview_resources %}<li><strong>{{ r.original_name }}</strong>{% if r.description %} — {{ r.description }}{% endif %}{% if r.asset_status=='certified' %} <span class="media-certification">✓ Vérifié : {{ r.asset_certification_label }}</span>{% else %} <span class="fineprint">Fichier disponible dans le cours complet{% if r.asset_status=='pending' %} · contrôle en cours{% endif %}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% if not accessible %}
+<div class="notice"><strong>Le cours complet est verrouillé</strong><span>La fiche, la vidéo et le programme restent visibles. Les leçons, fichiers et évaluations complètes sont réservés aux utilisateurs autorisés ou aux acheteurs.</span>
+{% if current_user.role=='owner' %}<a href="{{ url_for('admin_enrollments') }}">Gérer les accès →</a>
+{% elif current_user.role=='learner' %}
+  {% if commercial_enabled and commercial_listing %}<p>Prix permanent : <strong>{{ commercial_listing.price_tokens }} jetons</strong> ({{ commercial_listing.price_tokens*token_price_fcfa }} FCFA indicatifs).</p><form method="post" action="{{ url_for('buy_permanent_course',course_id=course.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button primary">Acheter ce cours</button></form>
+  {% elif commercial_enabled and course.access_type=='tokens' %}<p>Prix : <strong>{{ course.token_cost }} jetons</strong> ({{ course.token_cost*token_price_fcfa }} FCFA indicatifs).</p><form method="post" action="{{ url_for('redeem_course',course_id=course.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button primary">Débloquer avec mes jetons</button></form>
+  {% else %}<a class="button secondary" href="{{ url_for('course_access') }}">Demander l’accès aux cours gratuits →</a>{% endif %}
+{% endif %}</div>
+{% else %}
+<div class="section-heading"><div><h2>Leçons complètes</h2><p class="muted">Suis l’ordre conseillé et marque les leçons terminées.</p></div>{% if can_manage %}<a class="button secondary" href="{{ url_for('edit_course',course_id=course.id) }}">Gérer le cours</a>{% endif %}</div>
+{% if lessons %}<div class="lesson-list">{% for lesson in lessons %}<a class="lesson-row" href="{{ url_for('lesson_detail',lesson_id=lesson.id) }}"><span class="lesson-number">{{ '%02d'|format(loop.index) }}</span><span class="lesson-name"><strong>{{ lesson.title }}</strong><small>{{ lesson.objectives[:130] }}</small></span><span class="card-arrow">→</span></a>{% endfor %}</div>{% else %}<div class="empty-state"><p>Aucune leçon publiée pour le moment.</p></div>{% endif %}
+{% if quizzes %}<div class="section-heading"><div><h2>Évaluations</h2><p class="muted">Les tentatives sont enregistrées et notées selon le barème.</p></div></div><div class="quiz-list">{% for quiz in quizzes %}<div class="quiz-row"><div><strong>{{ quiz.title }}</strong><small>{{ quiz.duration_minutes }} min · {{ quiz.max_attempts }} tentative(s) · seuil {{ quiz.pass_percent }}%</small></div><a class="button secondary" href="{{ url_for('start_quiz',quiz_id=quiz.id) }}">Commencer</a></div>{% endfor %}</div>{% endif %}
+{% if resources %}<div class="section-heading"><div><h2>Documents complets</h2></div></div><div class="resource-list">{% for r in resources %}<a href="{{ url_for('view_resource',resource_id=r.id) }}">📄 {{ r.original_name }} <small>{{ r.description }} · Ouvrir l’aperçu{% if r.asset_status=='certified' %} · Vérifié : {{ r.asset_certification_label }}{% endif %}</small></a>{% endfor %}</div>{% endif %}
+{% endif %}
+{% endblock %}

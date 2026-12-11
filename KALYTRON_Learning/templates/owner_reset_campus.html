@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Réinitialiser le campus — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:850px;margin:2rem auto;padding:clamp(1.2rem,3vw,2.2rem);border:1px solid var(--danger,#b42318)">
+  <p class="eyebrow">ZONE DE DESTRUCTION · PROPRIÉTAIRE UNIQUEMENT</p>
+  <h1>Réinitialiser le campus</h1>
+  <p>Cette opération efface les données opérationnelles de test : comptes autres que le propriétaire, cours, inscriptions, messages, salons, transactions, notifications, journaux, demandes et médias téléversés.</p>
+  <div class="flash danger" role="alert" style="margin:1rem 0;padding:1rem;border-radius:12px"><strong>Action irréversible.</strong> Fais une sauvegarde avant de continuer. Les médias supprimés ne pourront pas être récupérés depuis cette application.</div>
+  <h2>Ce qui sera conservé</h2>
+  <ul><li>Ton compte propriétaire actuel et son mot de passe.</li><li>Les paramètres globaux du site enregistrés dans <code>app_settings</code>.</li><li>Le code secret de propriétaire configuré dans les variables d’environnement (il n’est jamais affiché ici).</li></ul>
+  <p>Le site demandera une nouvelle connexion après la réinitialisation. Vérifie également que les médias importants et la base de données sont sauvegardés à l’extérieur de l’application.</p>
+  <form method="post" action="{{ url_for('owner_reset_campus') }}" class="form-stack" style="display:grid;gap:1rem;margin-top:1.5rem">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label for="owner_code">Code propriétaire utilisé pour autoriser l’inscription du propriétaire</label>
+    <input id="owner_code" name="owner_code" type="password" autocomplete="current-password" required maxlength="256">
+    <label for="confirmation">Pour confirmer, recopie exactement : <strong>REINITIALISER LE CAMPUS</strong></label>
+    <input id="confirmation" name="confirmation" type="text" required autocomplete="off" maxlength="64" placeholder="REINITIALISER LE CAMPUS">
+    <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center">
+      <button class="button danger" type="submit" onclick="return confirm('Dernière confirmation : supprimer les données de test et les médias ? Cette action est irréversible.')">Effacer les données et médias</button>
+      <a class="button secondary" href="{{ url_for('owner_control_center') }}">Annuler</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block title %}Profil de {{ profile.display_name }}{% endblock %}{% block content %}
+<div class="page-heading"><div><span class="eyebrow">PROFIL DU CAMPUS</span><h1>{{ profile.display_name }}</h1><p class="muted">@{{ profile.username }} · Membre depuis {{ profile.created_at[:10] }}</p></div><span class="role-pill">{{ roles[profile.role] }}</span></div>
+{% if tutor_details %}
+<section class="panel public-tutor-profile">
+  <header class="public-tutor-profile-header"><div><span class="eyebrow">TUTEUR VÉRIFIÉ</span><h2>{{ tutor_details.headline or 'Présentation du tuteur' }}</h2></div><span class="tutor-verified-chip"><span aria-hidden="true">✓</span> Profil approuvé</span></header>
+  {% if tutor_details.subjects %}<div class="public-tutor-profile-field"><span class="tutor-field-label">MATIÈRES ET NIVEAUX</span><p>{{ tutor_details.subjects }}</p></div>{% endif %}
+  {% if tutor_details.bio %}<div class="public-tutor-profile-field"><span class="tutor-field-label">PRÉSENTATION</span><div class="public-tutor-profile-copy">{{ tutor_details.bio }}</div></div>{% endif %}
+  {% if tutor_details.qualifications %}<details class="tutor-review-qualifications"><summary>Voir les diplômes et qualifications déclarés</summary><div class="public-tutor-profile-copy">{{ tutor_details.qualifications }}</div></details>{% endif %}
+</section>
+{% endif %}
+<div class="stat-grid"><div class="stat-card"><span>Niveau</span><strong>{{ level }}</strong><small>{{ xp }} XP gagnés</small></div><div class="stat-card"><span>Rôle</span><strong>{{ roles[profile.role] }}</strong><small>Statut approuvé</small></div>{% if profile.role=='teacher' %}<div class="stat-card"><span>Évaluation des tuteurs</span><strong>★ {{ '%.1f'|format(rating.avg_rating or 0) }}/5</strong><small>{{ rating.rating_count }} avis</small></div>{% endif %}</div>
+<section class="panel"><h2>Badges</h2><div class="badge-grid">{% for badge in badges %}<article class="badge-card"><span class="badge-medal">🏅</span><strong>{{ badge.label }}</strong><p class="muted">{{ badge.description }}</p></article>{% else %}<p>Aucun badge pour le moment.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Domaines de prédilection</h2><p class="muted">Calculés à partir des XP gagnés dans les cours et évaluations par matière ; ils indiquent l’activité, pas une preuve absolue de maîtrise.</p><div class="resource-list">{% for item in interests %}<div><strong>{{ item.subject }}</strong><small>{{ item.score }} XP dans cette matière</small></div>{% else %}<p>Pas encore assez d’activité par matière pour afficher des domaines.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Objets de la boutique</h2><div class="badge-grid">{% for item in shop_perks %}<article class="badge-card"><span class="badge-medal">🎁</span><strong>{{ item.label }}</strong><p class="muted">Obtenu le {{ item.purchased_at[:10] }}</p></article>{% else %}<p>Pas encore d’objet de boutique débloqué.</p>{% endfor %}</div></section>
+{% if current_user.id!=profile.id %}<p><a class="button secondary" href="{{ url_for('direct_chat',user_id=profile.id) }}">Envoyer un message</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,1034 @@
+[
+  {
+    "slug": "python-fondations",
+    "title": "Python — Fondations solides",
+    "track": "Python & automatisation",
+    "level": "Débutant → autonome",
+    "hours": "30–45 h",
+    "priority": "P0",
+    "summary": "Comprendre le langage, raisonner, écrire du code lisible et le tester.",
+    "lessons": [
+      [
+        "01",
+        "Variables, types et expressions",
+        "Une variable associe un nom à une valeur. En Python, l’affectation utilise = ; le test d’égalité utilise ==. Les types de base sont int (entier), float (réel approché), str (texte) et bool (vrai/faux). La fonction type(x) permet d’inspecter un type. input() renvoie toujours une chaîne : convertir explicitement avec int() ou float() quand c’est nécessaire.",
+        "prix = 2500\nquantite = int(input(\"Quantité : \"))\ntotal = prix * quantite\nprint(f\"Total : {total} FCFA\")",
+        "Créer un mini-calculateur de facture. Refuser les quantités négatives et afficher le total avec une phrase claire.",
+        "https://docs.python.org/3/tutorial/introduction.html"
+      ],
+      [
+        "02",
+        "Conditions et logique",
+        "if exécute un bloc si une condition est vraie ; elif teste un autre cas et else traite les cas restants. Les comparaisons usuelles sont ==, !=, <, <=, >, >=. and, or et not combinent des conditions. Il faut traiter les cas limites explicitement plutôt que compter sur des suppositions.",
+        "note = 14\nif note < 0 or note > 20:\n    print(\"Note invalide\")\nelif note >= 10:\n    print(\"Admis\")\nelse:\n    print(\"À reprendre\")",
+        "Construire un validateur de notes sur 20 avec messages différents pour une valeur invalide, une réussite et un échec.",
+        "https://docs.python.org/3/tutorial/controlflow.html"
+      ],
+      [
+        "03",
+        "Boucles et invariants",
+        "for parcourt une séquence ou un itérable ; range(n) produit les entiers de 0 à n-1. while répète tant qu’une condition reste vraie. Une boucle doit avoir une progression claire et une condition d’arrêt. break sort de la boucle ; continue passe à l’itération suivante.",
+        "notes = [12, 8, 17]\ntotal = 0\nfor note in notes:\n    total += note\nprint(total / len(notes))",
+        "Calculer le nombre, le minimum, le maximum et la moyenne d’une liste de notes. Tester aussi la liste vide.",
+        "https://docs.python.org/3/tutorial/controlflow.html"
+      ],
+      [
+        "04",
+        "Fonctions et décomposition",
+        "Une fonction nommée avec def regroupe une tâche réutilisable. Les paramètres sont les entrées ; return renvoie un résultat. Distingue calcul et affichage : une fonction de calcul devrait généralement renvoyer une valeur plutôt qu’imprimer directement. Les noms doivent décrire l’intention.",
+        "def calcul_moyenne(notes):\n    if not notes:\n        raise ValueError(\"La liste ne peut pas être vide\")\n    return sum(notes) / len(notes)",
+        "Décomposer un gestionnaire de notes en fonctions de validation, moyenne, statistiques et affichage. Écrire une docstring pour chaque fonction publique.",
+        "https://docs.python.org/3/tutorial/controlflow.html#defining-functions"
+      ],
+      [
+        "05",
+        "Listes, tuples et dictionnaires",
+        "Une liste est ordonnée et modifiable ; un tuple est ordonné et immuable ; un dictionnaire associe des clés à des valeurs. Utilise une clé stable comme le nom ou un identifiant pour retrouver un enregistrement. Vérifie les clés absentes avec in ou dict.get(). Évite de mélanger données et logique métier.",
+        "classe = {\"Awa\": [12, 15], \"Moussa\": [9, 14]}\nfor nom, notes in classe.items():\n    moyenne = sum(notes) / len(notes)\n    print(nom, moyenne)",
+        "Créer un carnet d’élèves avec ajout, consultation, modification et suppression. Gérer les noms inconnus et les listes de notes vides.",
+        "https://docs.python.org/3/tutorial/datastructures.html"
+      ],
+      [
+        "06",
+        "Erreurs et validation",
+        "Une erreur n’est pas toujours un bug : les entrées utilisateurs et fichiers peuvent être incorrects. try/except doit cibler les erreurs attendues, par exemple ValueError lors d’une conversion. Ne masque pas toutes les exceptions avec except: ; cela rend les pannes invisibles. Donne un message utile et conserve les invariants des données.",
+        "try:\n    quantite = int(input(\"Quantité : \"))\nexcept ValueError:\n    print(\"Saisis un nombre entier.\")",
+        "Ajouter des validations robustes à un programme de facture : entrée non numérique, valeur négative et valeur absente.",
+        "https://docs.python.org/3/tutorial/errors.html"
+      ],
+      [
+        "07",
+        "Fichiers et chemins",
+        "Un fichier permet de conserver les données après l’arrêt du programme. Utilise with open(...) pour fermer automatiquement le fichier. Le mode r lit, w remplace, a ajoute ; l’encodage utf-8 est recommandé pour le texte. pathlib.Path aide à manipuler les chemins de manière plus claire.",
+        "from pathlib import Path\nchemin = Path(\"notes.txt\")\nchemin.write_text(\"Awa:15\\n\", encoding=\"utf-8\")\ncontenu = chemin.read_text(encoding=\"utf-8\")\nprint(contenu)",
+        "Créer un journal de dépenses persistant. Prévoir le fichier absent, une ligne invalide et un encodage explicite.",
+        "https://docs.python.org/3/tutorial/inputoutput.html#reading-and-writing-files"
+      ],
+      [
+        "08",
+        "JSON : données structurées",
+        "JSON représente des objets, tableaux, chaînes, nombres, booléens et null. En Python, json.dump(obj, fichier) écrit un objet ; json.load(fichier) le relit. dump(s) et load(s) travaillent avec une chaîne. JSON convient aux structures imbriquées simples ; ce n’est pas une base de données transactionnelle. Gère JSONDecodeError si le fichier est corrompu.",
+        "import json\nclasse = {\"Awa\": [12, 15], \"Moussa\": [9, 14]}\nwith open(\"classe.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(classe, f, ensure_ascii=False, indent=2)\nwith open(\"classe.json\", encoding=\"utf-8\") as f:\n    classe_lue = json.load(f)",
+        "Sauvegarder et recharger un carnet de notes JSON. Ajouter une gestion de fichier absent et de JSON invalide, sans perdre silencieusement les données.",
+        "https://docs.python.org/3/library/json.html"
+      ],
+      [
+        "09",
+        "CSV : tableaux et échanges",
+        "CSV stocke des lignes et des colonnes en texte. Le module csv gère les guillemets et séparateurs mieux qu’un split(\",\") manuel. csv.reader lit des lignes comme listes de chaînes ; DictReader associe les valeurs aux noms de colonnes. Convertis et valides les nombres à la frontière du programme. Le séparateur réel peut varier selon l’export.",
+        "import csv\nwith open(\"notes.csv\", newline=\"\", encoding=\"utf-8\") as f:\n    lecteur = csv.DictReader(f)\n    for ligne in lecteur:\n        print(ligne[\"nom\"], ligne[\"note\"])",
+        "Importer un CSV de notes, vérifier les colonnes obligatoires, rejeter les lignes mal formées et produire un rapport de synthèse.",
+        "https://docs.python.org/3/library/csv.html"
+      ],
+      [
+        "10",
+        "Tests, qualité et documentation",
+        "Un test vérifie un comportement attendu. Commence par des cas normaux, limites et invalides. Les assertions sont utiles pour apprendre mais les projets doivent progressivement utiliser unittest ou pytest. Une docstring explique le rôle, les paramètres, le résultat et les exceptions d’une fonction. Un README explique installation, utilisation et limites.",
+        "def moyenne(notes):\n    \"\"\"Renvoie la moyenne d’une séquence non vide de nombres.\"\"\"\n    if not notes:\n        raise ValueError(\"notes vide\")\n    return sum(notes) / len(notes)\n\nassert moyenne([10, 20]) == 15",
+        "Ajouter des tests automatisés au carnet de notes, un README, des exemples d’utilisation et des cas limites.",
+        "https://docs.python.org/3/library/unittest.html"
+      ]
+    ]
+  },
+  {
+    "slug": "git-collaboration",
+    "title": "Git, terminal et travail professionnel",
+    "track": "Outils professionnels",
+    "level": "Débutant → intermédiaire",
+    "hours": "10–15 h",
+    "priority": "P0",
+    "summary": "Versionner son code, diagnostiquer les erreurs et collaborer proprement.",
+    "lessons": [
+      [
+        "01",
+        "Terminal et arborescence",
+        "Comprendre dossier courant, chemins relatifs/absolus, fichiers cachés et variables d’environnement. Apprendre à lire les messages d’erreur et à vérifier le dossier avant d’exécuter une commande.",
+        "pwd  # ou Get-Location dans PowerShell\npython --version\ngit --version",
+        "Créer une arborescence propre cours/, exercices/, projets/, tests/ et README.",
+        "https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control"
+      ],
+      [
+        "02",
+        "Git : commits utiles",
+        "Git conserve l’historique des changements. Le cycle courant est status, add, commit. Un commit doit décrire une modification cohérente. Ne versionne pas les mots de passe, clés API, gros fichiers générés ou environnements virtuels.",
+        "git status\ngit add .\ngit commit -m \"Ajoute validation des notes\"",
+        "Versionner un projet et retrouver une ancienne version sans effacer le travail récent.",
+        "https://git-scm.com/book/en/v2"
+      ],
+      [
+        "03",
+        "README et livraison",
+        "Un dépôt professionnel indique le but, les prérequis, l’installation, les commandes, les tests, les exemples et les limites. Les instructions doivent fonctionner sur une machine propre.",
+        "python -m venv .venv\n# Windows PowerShell : .venv\\Scripts\\Activate.ps1\npython -m pip install -r requirements.txt",
+        "Livrer le gestionnaire de notes à une personne qui n’a jamais vu le projet.",
+        "https://docs.github.com/en/get-started"
+      ]
+    ]
+  },
+  {
+    "slug": "web-fondations",
+    "title": "Développement web — HTML, CSS, JavaScript",
+    "track": "Développement d’applications",
+    "level": "Débutant → intermédiaire",
+    "hours": "40–60 h",
+    "priority": "P1",
+    "summary": "Construire des interfaces accessibles, adaptatives, testées et publiables.",
+    "lessons": [
+      [
+        "01",
+        "Comment fonctionne le Web",
+        "Le navigateur envoie des requêtes HTTP à un serveur. HTML structure le contenu, CSS le présente et JavaScript ajoute des comportements. Le front-end ne doit pas contenir de secrets : tout code livré au navigateur peut être inspecté.",
+        "Créer index.html avec un titre, une section, un lien et un formulaire sémantique.",
+        "Créer une page portfolio responsive présentant un projet Python.",
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development"
+      ],
+      [
+        "02",
+        "HTML sémantique et formulaires",
+        "Utilise des éléments selon leur sens : header, nav, main, section, article et footer. Associe label et input ; un placeholder ne remplace pas un label. Prévois des titres hiérarchisés, un texte alternatif pertinent et une navigation clavier.",
+        "<label for=\"nom\">Nom</label>\n<input id=\"nom\" name=\"nom\" required>",
+        "Construire un formulaire d’inscription accessible et documenter les validations côté client et serveur.",
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content"
+      ],
+      [
+        "03",
+        "CSS responsive",
+        "Le modèle de boîte inclut contenu, padding, bordure et marge. Flexbox et Grid structurent les mises en page ; les media queries adaptent l’interface aux écrans. Vérifie contraste, focus clavier et zoom.",
+        "Utiliser display: grid; gap: 1rem; et une media query pour passer de 2 colonnes à 1.",
+        "Refaire le tableau de bord Vagabond City pour mobile et ordinateur, sans bloquer le zoom.",
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics"
+      ],
+      [
+        "04",
+        "JavaScript et DOM",
+        "JavaScript manipule les données et les événements. Sépare la logique des effets visuels, valide les entrées et évite d’insérer du contenu utilisateur comme HTML non fiable. Apprends variables, fonctions, tableaux, objets, événements et fetch.",
+        "const bouton = document.querySelector(\"button\");\nbouton.addEventListener(\"click\", () => {\n  console.log(\"Action déclenchée\");\n});",
+        "Ajouter une recherche et un filtre aux cartes de projets, puis tester les états vides et les erreurs.",
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting"
+      ],
+      [
+        "05",
+        "Tests, accessibilité et déploiement",
+        "Une interface prête à livrer fonctionne au clavier, affiche les erreurs, gère les écrans étroits et n’expose pas de données sensibles. Teste les parcours principaux avant déploiement.",
+        "Créer une checklist de recette et un fichier README avec les étapes de publication.",
+        "Publier le portfolio et faire tester le site par une autre personne.",
+        "https://developer.mozilla.org/en-US/curriculum/"
+      ]
+    ]
+  },
+  {
+    "slug": "automatisation",
+    "title": "Python — Automatisation utile",
+    "track": "Python & freelance",
+    "level": "Intermédiaire",
+    "hours": "20–35 h",
+    "priority": "P1",
+    "summary": "Automatiser des tâches répétitives avec journalisation, sécurité et rapports.",
+    "lessons": [
+      [
+        "01",
+        "Manipulation de dossiers",
+        "pathlib permet de parcourir et créer des chemins. Avant une opération destructive, liste les fichiers ciblés, prévisualise le résultat et demande confirmation. Évite de travailler directement sur des données uniques.",
+        "from pathlib import Path\nfor p in Path(\".\").glob(\"*.txt\"):\n    print(p.name)",
+        "Créer un outil qui classe des fichiers par extension en mode simulation avant déplacement réel.",
+        "https://docs.python.org/3/library/pathlib.html"
+      ],
+      [
+        "02",
+        "Rapports et journalisation",
+        "Un programme automatisé doit expliquer ce qu’il a fait, ce qui a échoué et comment reprendre. logging permet de distinguer info, warning et error. Un rapport doit inclure la date, le nombre de fichiers traités et les erreurs.",
+        "import logging\nlogging.basicConfig(level=logging.INFO)\nlogging.info(\"Début du traitement\")",
+        "Générer un rapport CSV à partir d’un dossier de fichiers fictifs et conserver un journal.",
+        "https://docs.python.org/3/library/logging.html"
+      ],
+      [
+        "03",
+        "Projet client robuste",
+        "Un outil destiné à autrui doit avoir une configuration claire, des erreurs compréhensibles, des tests, une documentation et une sauvegarde avant modification. Les identifiants doivent venir d’un gestionnaire de secrets ou de variables d’environnement.",
+        "Définir les entrées, sorties, cas invalides et stratégie de reprise avant de coder.",
+        "Créer un organisateur de fichiers livré avec tests, mode simulation, journal et README.",
+        "https://docs.python.org/3/tutorial/"
+      ]
+    ]
+  },
+  {
+    "slug": "jeux-pygame",
+    "title": "Créer un jeu 2D avec Python",
+    "track": "Création de jeux",
+    "level": "Débutant après les bases Python",
+    "hours": "25–40 h",
+    "priority": "P2",
+    "summary": "Boucle de jeu, événements, collisions, score, niveaux et packaging.",
+    "lessons": [
+      [
+        "01",
+        "Boucle de jeu et événements",
+        "Un jeu temps réel répète généralement lecture des événements, mise à jour de l’état et dessin de l’image. Il faut limiter la vitesse d’exécution et gérer la fermeture de la fenêtre.",
+        "Installer pygame dans un environnement virtuel et lancer un exemple minimal de fenêtre.",
+        "Créer un écran avec joueur, mouvement clavier et fermeture propre.",
+        "https://www.pygame.org/docs/"
+      ],
+      [
+        "02",
+        "Collisions et états",
+        "Les objets du jeu possèdent une position et une taille. Les rectangles simplifient les collisions de base. Sépare les états : menu, partie, pause et fin.",
+        "Représenter joueur et obstacles par des rectangles, puis détecter leur intersection.",
+        "Créer un jeu d’esquive avec score, collisions, redémarrage et difficulté progressive.",
+        "https://www.pygame.org/docs/ref/rect.html"
+      ],
+      [
+        "03",
+        "Livraison et tests",
+        "Un jeu doit pouvoir redémarrer proprement, réagir aux entrées et expliquer les contrôles. Teste les cas de collision, victoire, défaite et fenêtre fermée.",
+        "Écrire un README avec commandes d’installation et contrôles.",
+        "Publier une version jouable et un journal de bugs corrigés.",
+        "https://www.pygame.org/wiki/tutorials"
+      ]
+    ]
+  },
+  {
+    "slug": "applications-api",
+    "title": "Applications et API",
+    "track": "Développement logiciel",
+    "level": "Intermédiaire",
+    "hours": "35–60 h",
+    "priority": "P2",
+    "summary": "Concevoir une API, persister les données, authentifier et tester.",
+    "lessons": [
+      [
+        "01",
+        "HTTP et API",
+        "Une API expose des opérations via des routes. GET lit, POST crée, PUT/PATCH modifie et DELETE supprime selon le contrat. Les codes HTTP signalent succès, erreur client ou erreur serveur. Ne fais jamais confiance aux entrées reçues.",
+        "Dessiner les routes et les données d’une application de tâches avant d’implémenter.",
+        "Créer une API de tâches avec validations et réponses d’erreur cohérentes.",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP"
+      ],
+      [
+        "02",
+        "Base de données et contraintes",
+        "Une base relationnelle conserve des données structurées. Les contraintes limitent les états invalides ; les requêtes doivent être paramétrées pour éviter les injections SQL. Les mots de passe ne se stockent jamais en clair.",
+        "Créer des tables utilisateurs, tâches et projets avec clés étrangères.",
+        "Ajouter persistance SQLite, migrations simples et tests des cas limites.",
+        "https://docs.python.org/3/library/sqlite3.html"
+      ],
+      [
+        "03",
+        "Authentification et autorisations",
+        "L’authentification vérifie qui est l’utilisateur ; l’autorisation détermine ce qu’il peut faire. Vérifie chaque action côté serveur. Les sessions doivent être protégées, les mots de passe hachés avec un algorithme adapté et les fichiers contrôlés.",
+        "Établir une matrice rôle/action et écrire des tests d’accès interdit.",
+        "Construire un gestionnaire de projets avec rôles, journal d’audit et tests de permissions.",
+        "https://owasp.org/www-project-top-ten/"
+      ]
+    ]
+  },
+  {
+    "slug": "cyber-fondations",
+    "title": "Cybersécurité — fondations et bug bounty responsable",
+    "track": "Cyber & sécurité",
+    "level": "Débutant → intermédiaire",
+    "hours": "40–70 h",
+    "priority": "P1",
+    "summary": "Réseaux, HTTP, Linux, modèle de menace, tests web et rédaction de rapports.",
+    "lessons": [
+      [
+        "01",
+        "Règles d’engagement et laboratoire",
+        "Ne teste que les systèmes qui t’appartiennent ou pour lesquels tu as une autorisation explicite. Lis le périmètre, les exclusions et les limites de débit d’un programme avant tout test. Entraîne-toi sur des machines et laboratoires conçus pour cela.",
+        "Créer un journal de laboratoire : cible autorisée, objectif, procédure, preuve minimale et nettoyage.",
+        "Rédiger une fiche de règles d’engagement pour un laboratoire local.",
+        "https://portswigger.net/web-security"
+      ],
+      [
+        "02",
+        "HTTP, cookies et sessions",
+        "HTTP transporte des requêtes et réponses. Les cookies peuvent contenir un identifiant de session ; les attributs Secure, HttpOnly et SameSite réduisent certains risques. HTTPS protège le transport mais ne corrige pas les défauts d’autorisation applicatifs.",
+        "Observer les requêtes d’une application de test et documenter méthode, chemin, statut et en-têtes.",
+        "Expliquer le cycle connexion/session/déconnexion d’une application de démonstration.",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP"
+      ],
+      [
+        "03",
+        "Contrôle d’accès et IDOR",
+        "Une faille de contrôle d’accès survient lorsque le serveur permet une action non autorisée. Tester des comptes fictifs et des données de laboratoire : un utilisateur ne doit pas lire ou modifier la ressource privée d’un autre. Ne collecte pas de données réelles.",
+        "Dans une application volontairement vulnérable, comparer les permissions de deux comptes de test.",
+        "Rédiger un rapport avec impact, étapes reproductibles, preuve minimale et correction recommandée.",
+        "https://portswigger.net/web-security/access-control"
+      ],
+      [
+        "04",
+        "Injection et validation",
+        "Les injections apparaissent lorsqu’une donnée est interprétée comme une commande ou une requête. Les défenses incluent requêtes paramétrées, encodage contextuel et validation côté serveur. Pratique uniquement sur des laboratoires dédiés.",
+        "Compléter un laboratoire d’introduction aux injections SQL et noter la cause et la mitigation.",
+        "Comparer un exemple vulnérable et une correction paramétrée dans une application locale.",
+        "https://portswigger.net/web-security/sql-injection"
+      ],
+      [
+        "05",
+        "Rapport de vulnérabilité",
+        "Un bon rapport explique le périmètre, le résumé, l’impact, les préconditions, les étapes reproductibles, la preuve minimale, la correction et les limites. N’exagère pas la gravité et ne divulgue pas de données sensibles.",
+        "Écrire un rapport de laboratoire en utilisant des comptes et données fictifs.",
+        "Soumettre un rapport d’entraînement relu par un pair, avec recommandations de correction.",
+        "https://www.hackerone.com/resources"
+      ]
+    ]
+  },
+  {
+    "slug": "mathematiques-logique",
+    "title": "Mathématiques — Logique, ensembles et preuves",
+    "track": "Mathématiques fondamentales",
+    "level": "Débutant → licence",
+    "hours": "20–30 h",
+    "priority": "P0",
+    "summary": "Construire un raisonnement rigoureux, lire des énoncés et démontrer sans sauter d’étapes.",
+    "lessons": [
+      [
+        "01",
+        "Propositions, connecteurs et tables de vérité",
+        "Une proposition est une phrase à laquelle on peut attribuer vrai ou faux. La négation ¬P inverse la valeur de P ; P ∧ Q est vraie si les deux propositions le sont ; P ∨ Q est vraie si au moins l’une l’est ; P ⇒ Q n’est fausse que lorsque P est vraie et Q fausse. Le « si et seulement si » est une double implication. Distingue toujours une implication logique d’une relation de causalité.",
+        "P = « n est pair »\nQ = « n² est pair »\nP ⇒ Q est vraie pour tout entier n.",
+        "Construire les tables de vérité de ¬P, P∧Q, P∨Q, P⇒Q et P⇔Q. Donner un exemple où la réciproque d’une implication est fausse.",
+        "https://openstax.org/details/books/contemporary-mathematics"
+      ],
+      [
+        "02",
+        "Quantificateurs et négation",
+        "∀ signifie « pour tout » et ∃ « il existe ». La négation de ∀x P(x) est ∃x ¬P(x), et la négation de ∃x P(x) est ∀x ¬P(x). Pour réfuter une affirmation universelle, un seul contre-exemple suffit. Pour prouver une existence, il faut exhiber un objet ou argumenter rigoureusement qu’il existe.",
+        "Affirmation : ∀n∈ℤ, n²≥0.\nSa négation : ∃n∈ℤ tel que n²<0.",
+        "Traduire cinq phrases naturelles en logique symbolique, puis nier correctement chacune sans conserver les quantificateurs initiaux.",
+        "https://www.open.edu/openlearn/science-maths-technology/mathematics-statistics"
+      ],
+      [
+        "03",
+        "Méthodes de démonstration",
+        "Une preuve directe part des hypothèses et enchaîne des résultats établis. La contraposée de P⇒Q est ¬Q⇒¬P et lui est logiquement équivalente. Une preuve par contradiction suppose la négation de la conclusion puis obtient une impossibilité. L’induction comporte une initialisation, une hypothèse de récurrence et une étape d’hérédité. Choisis la méthode qui rend la structure de l’argument la plus claire.",
+        "Pour prouver que la somme de deux entiers pairs est paire : écrire a=2k et b=2m, puis a+b=2(k+m).",
+        "Rédiger une preuve directe, une preuve par contraposée et une preuve par récurrence simple. Chaque preuve doit annoncer ses hypothèses et sa conclusion.",
+        "https://www.mathsisfun.com/algebra/mathematical-induction.html"
+      ],
+      [
+        "04",
+        "Ensembles, fonctions et relations",
+        "Un ensemble regroupe des objets ; x∈A exprime l’appartenance. L’inclusion A⊆B signifie que chaque élément de A appartient à B. Une fonction associe à chaque élément de son domaine une unique image. Injectivité : deux antécédents ayant la même image sont égaux. Surjectivité : chaque élément du codomaine est atteint. Bijectivité : les deux propriétés sont vraies.",
+        "f:ℝ→ℝ, f(x)=2x+1 est bijective, car y=2x+1 donne un unique antécédent x=(y−1)/2.",
+        "Étudier injectivité et surjectivité de x↦x² sur ℝ puis sur [0,+∞[ avec le même codomaine et expliquer l’effet du domaine.",
+        "https://openstax.org/details/books/contemporary-mathematics"
+      ]
+    ]
+  },
+  {
+    "slug": "analyse-mathematique",
+    "title": "Mathématiques — Fonctions, limites et dérivées",
+    "track": "Analyse mathématique",
+    "level": "Lycée → licence 1",
+    "hours": "35–50 h",
+    "priority": "P0",
+    "summary": "Relier le comportement local, les limites, la continuité et la variation des fonctions.",
+    "lessons": [
+      [
+        "01",
+        "Fonctions et domaine de définition",
+        "Une fonction f associe à chaque x de son domaine une seule valeur f(x). Déterminer le domaine avant tout calcul : un dénominateur ne doit pas être nul, le radicand d’une racine carrée réelle doit être positif ou nul, et l’argument d’un logarithme doit être strictement positif. Les simplifications algébriques ne doivent pas faire oublier les exclusions initiales.",
+        "f(x)=√(x−2)/(x+1) : il faut x≥2 ; x=−1 est déjà exclu par cette condition. Donc D=[2,+∞[.",
+        "Pour cinq fonctions rationnelles, logarithmiques et radicales, déterminer le domaine et justifier chaque contrainte.",
+        "https://openstax.org/details/books/precalculus-2e"
+      ],
+      [
+        "02",
+        "Limites et formes indéterminées",
+        "Une limite décrit la valeur vers laquelle f(x) tend lorsque x approche un point ou l’infini. Une forme 0/0 n’est pas un résultat : elle indique qu’il faut transformer l’expression. Factoriser, mettre au même dénominateur ou multiplier par le conjugué peut révéler la limite. Distingue limite finie, limite infinie et limites à gauche/droite.",
+        "lim(x→2) (x²−4)/(x−2) = lim(x→2)(x+2)=4, pour x≠2.",
+        "Résoudre des limites par factorisation, conjugué et comparaison. Pour chaque question, annoncer la forme obtenue avant de choisir la méthode.",
+        "https://openstax.org/details/books/calculus-volume-1"
+      ],
+      [
+        "03",
+        "Continuité et théorèmes",
+        "f est continue en a si f(a) est définie, la limite en a existe et vaut f(a). Le théorème des valeurs intermédiaires garantit qu’une fonction continue prend toute valeur entre f(a) et f(b). Il permet souvent de prouver l’existence d’une racine, mais ne prouve pas à lui seul son unicité.",
+        "Si f est continue sur [a,b] et f(a)<0<f(b), il existe c∈]a,b[ tel que f(c)=0.",
+        "Étudier la continuité par morceaux d’une fonction définie par deux expressions et déterminer la constante qui assure le raccordement.",
+        "https://openstax.org/details/books/calculus-volume-1"
+      ],
+      [
+        "04",
+        "Dérivée et interprétation",
+        "La dérivée f′(a) est la limite du taux d’accroissement si elle existe ; géométriquement, elle donne la pente de la tangente. Les règles de dérivation incluent somme, produit, quotient et composition. La dérivée décrit un comportement local ; son signe sur un intervalle permet d’étudier les variations.",
+        "Si f(x)=x², alors f′(x)=2x et la tangente en x=3 a pour équation y=6(x−3)+9.",
+        "Dériver une fonction composée, dresser le tableau de signe de sa dérivée, puis déduire les variations et les extrema avec les hypothèses explicites.",
+        "https://openstax.org/details/books/calculus-volume-1"
+      ],
+      [
+        "05",
+        "Intégrale et accumulation",
+        "L’intégrale définie mesure une accumulation orientée. Le théorème fondamental relie primitive et intégrale : si F′=f, alors ∫[a,b]f(x)dx=F(b)−F(a). Une intégrale peut être négative si la fonction est sous l’axe ; l’aire géométrique nécessite de traiter le signe.",
+        "∫[0,2] x dx = [x²/2]₀² = 2.",
+        "Calculer des intégrales élémentaires, vérifier par dérivation la primitive proposée et distinguer aire signée et aire géométrique.",
+        "https://openstax.org/details/books/calculus-volume-1"
+      ]
+    ]
+  },
+  {
+    "slug": "algebre-lineaire",
+    "title": "Mathématiques — Algèbre linéaire",
+    "track": "Algèbre & calcul scientifique",
+    "level": "L1 → L2",
+    "hours": "35–55 h",
+    "priority": "P0",
+    "summary": "Maîtriser vecteurs, matrices, systèmes, espaces vectoriels et applications linéaires.",
+    "lessons": [
+      [
+        "01",
+        "Vecteurs et combinaisons linéaires",
+        "Une combinaison linéaire de vecteurs v₁,…,vₙ est une somme a₁v₁+…+aₙvₙ. L’ensemble des combinaisons linéaires engendre un sous-espace. Une famille est libre si la seule combinaison donnant le vecteur nul est celle dont tous les coefficients sont nuls. La liberté signifie l’absence de redondance linéaire.",
+        "Pour v₁=(1,0) et v₂=(0,1), tout (x,y) s’écrit xv₁+yv₂ : la famille engendre ℝ² et est libre.",
+        "Déterminer si trois vecteurs de ℝ³ sont libres en résolvant l’équation a v₁+b v₂+c v₃=0. Interpréter le résultat géométriquement.",
+        "https://openstax.org/details/books/linear-algebra"
+      ],
+      [
+        "02",
+        "Matrices et systèmes linéaires",
+        "Un système linéaire Ax=b peut avoir une solution unique, aucune solution ou une infinité de solutions. L’élimination de Gauss transforme le système par opérations élémentaires sur les lignes sans modifier son ensemble de solutions. Il faut distinguer pivot, variable libre et ligne contradictoire.",
+        "A=[[1,2],[3,4]], b=[5,11]. Les opérations de Gauss ramènent le système à une forme triangulaire puis donnent les inconnues.",
+        "Résoudre un système 3×3 par Gauss, documenter chaque opération et identifier un système incompatible puis un système à variable libre.",
+        "https://openstax.org/details/books/linear-algebra"
+      ],
+      [
+        "03",
+        "Déterminant et inversibilité",
+        "Pour une matrice carrée, det(A)≠0 équivaut à l’inversibilité, à l’unicité de la solution Ax=b pour tout b et à l’absence de dépendance linéaire entre les colonnes. Le déterminant est modifié de façon prévisible par les opérations sur les lignes. Ne calcule pas une inverse si une résolution de système suffit.",
+        "Pour A=[[a,b],[c,d]], det(A)=ad−bc. Si ce nombre est non nul, A⁻¹=(1/det(A))*[[d,−b],[−c,a]].",
+        "Calculer des déterminants, décider l’inversibilité et vérifier A·A⁻¹=I pour une matrice simple.",
+        "https://openstax.org/details/books/linear-algebra"
+      ],
+      [
+        "04",
+        "Valeurs propres et diagonalisation",
+        "Un vecteur propre v non nul satisfait Av=λv. Les valeurs propres sont les racines de det(A−λI)=0. La diagonalisation A=PDP⁻¹, lorsqu’elle est possible, facilite le calcul de puissances et l’étude de transformations. Toutes les matrices ne sont pas diagonalisables ; il faut comparer dimensions des espaces propres et multiplicité algébrique.",
+        "Pour A=diag(2,3), les vecteurs de la base canonique sont propres et Aⁿ=diag(2ⁿ,3ⁿ).",
+        "Calculer les valeurs propres d’une matrice 2×2, déterminer les vecteurs propres et expliquer si une base de vecteurs propres existe.",
+        "https://openstax.org/details/books/linear-algebra"
+      ]
+    ]
+  },
+  {
+    "slug": "math-discrete",
+    "title": "Mathématiques — Discrètes et combinatoire",
+    "track": "Fondements de l’informatique",
+    "level": "L1 → L2",
+    "hours": "25–40 h",
+    "priority": "P0",
+    "summary": "Étudier dénombrement, récurrence, graphes et arithmétique utiles aux algorithmes.",
+    "lessons": [
+      [
+        "01",
+        "Dénombrement et principe multiplicatif",
+        "Si une décision se décompose en étapes indépendantes ayant respectivement m₁,…,mₖ possibilités, le nombre total de choix est le produit m₁…mₖ. Les permutations ordonnent tous les objets ; les arrangements choisissent et ordonnent ; les combinaisons choisissent sans tenir compte de l’ordre. Il faut définir clairement si la répétition est permise.",
+        "Choisir 1 haut parmi 4, 1 pantalon parmi 3 et 1 paire parmi 2 donne 4×3×2=24 tenues.",
+        "Résoudre six problèmes de dénombrement et justifier pourquoi l’ordre et la répétition changent ou non la formule.",
+        "https://discrete.openmathbooks.org/dmoi3.html"
+      ],
+      [
+        "02",
+        "Récurrence et invariants",
+        "La récurrence prouve une propriété P(n) pour tous les entiers d’un domaine à partir d’un cas initial et d’une implication P(n)⇒P(n+1). Un invariant de boucle est une propriété vraie avant et après chaque itération ; il aide à prouver la correction d’un algorithme.",
+        "Somme de 1 à n : initialisation n=1 ; hypothèse Sₙ=n(n+1)/2 ; Sₙ₊₁=Sₙ+n+1=(n+1)(n+2)/2.",
+        "Prouver une formule de somme par récurrence et identifier l’invariant d’une boucle qui calcule le maximum d’une liste non vide.",
+        "https://discrete.openmathbooks.org/dmoi3.html"
+      ],
+      [
+        "03",
+        "Graphes et parcours",
+        "Un graphe est formé de sommets et d’arêtes. BFS explore par couches et trouve les plus courts chemins dans un graphe non pondéré ; DFS explore en profondeur et sert notamment à détecter des composantes ou cycles. Les graphes modélisent réseaux, dépendances et itinéraires.",
+        "BFS utilise une file FIFO ; DFS utilise une pile ou la récursion. Marquer un sommet dès sa découverte évite de l’ajouter sans fin.",
+        "Représenter un petit réseau par listes d’adjacence, implémenter BFS et DFS, puis comparer le nombre de sommets visités.",
+        "https://networkx.org/documentation/stable/tutorial.html"
+      ],
+      [
+        "04",
+        "Arithmétique modulaire et cryptographie",
+        "a≡b (mod n) signifie que n divise a−b. L’arithmétique modulaire est utilisée dans les hachages, codes et protocoles cryptographiques. L’algorithme d’Euclide calcule efficacement le PGCD. Une démonstration éducative de RSA ne doit jamais être utilisée pour protéger des données réelles : la sécurité pratique repose sur des bibliothèques auditées et paramètres modernes.",
+        "Euclide : gcd(252,105)=gcd(105,42)=gcd(42,21)=21.",
+        "Implémenter l’algorithme d’Euclide, tester des nombres premiers et expliquer pourquoi une opération modulaire seule ne constitue pas un système cryptographique sûr.",
+        "https://discrete.openmathbooks.org/dmoi3.html"
+      ]
+    ]
+  },
+  {
+    "slug": "algorithmes-structures",
+    "title": "Informatique — Algorithmes et structures de données",
+    "track": "Informatique fondamentale",
+    "level": "Débutant → intermédiaire",
+    "hours": "30–45 h",
+    "priority": "P0",
+    "summary": "Choisir une structure adaptée et analyser rigoureusement le coût d’un algorithme.",
+    "lessons": [
+      [
+        "01",
+        "Décrire et prouver un algorithme",
+        "Un algorithme doit préciser les entrées, les sorties, les préconditions et le comportement sur les cas limites. La correction partielle dit que le résultat est correct si l’algorithme termine ; la terminaison doit être argumentée séparément. Les invariants relient l’état courant à la propriété attendue.",
+        "Pour une recherche linéaire, parcourir chaque élément jusqu’à trouver la cible ou épuiser la liste ; préciser le résultat si la cible est absente.",
+        "Écrire le contrat d’une recherche linéaire, prouver sa correction et expliquer pourquoi elle termine sur une liste finie.",
+        "https://opendsa-server.cs.vt.edu/ODSA/Books/Everything/html/Introduction.html"
+      ],
+      [
+        "02",
+        "Complexité asymptotique",
+        "O(f(n)) borne asymptotiquement supérieure la croissance ; Ω donne une borne inférieure et Θ une borne serrée. On étudie le coût quand la taille n grandit, en comptant opérations ou mémoire. O(n²) peut devenir prohibitif ; O(log n) exige souvent une structure ou hypothèse spécifique, par exemple une recherche binaire sur données triées.",
+        "Deux boucles imbriquées sur n éléments effectuent environ n² itérations ; diviser n par 2 à chaque étape produit environ log₂(n) étapes.",
+        "Classer des fragments de code par complexité temporelle et mémoire, en justifiant le nombre d’itérations plutôt que mémorisant une étiquette.",
+        "https://opendsa-server.cs.vt.edu/ODSA/Books/Everything/html/AlgorithmAnalysis.html"
+      ],
+      [
+        "03",
+        "Listes, piles, files et tables de hachage",
+        "Une liste dynamique offre accès indexé rapide mais insertion au milieu coûteuse. Une pile suit LIFO ; une file suit FIFO. Une table de hachage associe des clés à des valeurs avec coût moyen souvent constant, mais les collisions et le redimensionnement comptent. Choisir la structure selon les opérations dominantes.",
+        "Pile : push/pop ; file : enqueue/dequeue ; dictionnaire Python : lookup par clé.",
+        "Implémenter un historique annuler/rétablir avec piles, puis une file de tâches et comparer les opérations à une liste.",
+        "https://docs.python.org/3/tutorial/datastructures.html"
+      ],
+      [
+        "04",
+        "Tri, recherche et choix d’approche",
+        "Le tri permet souvent d’accélérer les recherches ultérieures. La recherche binaire exige un ordre et réduit l’intervalle candidat de moitié à chaque étape. Les tris quadratiques sont simples mais coûteux à grande taille ; merge sort et heap sort atteignent O(n log n) dans leurs modèles usuels. Il faut aussi considérer stabilité, mémoire et données presque triées.",
+        "Recherche binaire : maintenir lo et hi, calculer mid, puis éliminer la moitié qui ne peut contenir la cible.",
+        "Comparer recherche linéaire et binaire sur plusieurs tailles, vérifier les résultats et expliquer les préconditions de la recherche binaire.",
+        "https://opendsa-server.cs.vt.edu/ODSA/Books/Everything/html/Sorting.html"
+      ]
+    ]
+  },
+  {
+    "slug": "systemes-architecture",
+    "title": "Informatique — Architecture, systèmes et Linux",
+    "track": "Systèmes informatiques",
+    "level": "Fondamental → intermédiaire",
+    "hours": "25–40 h",
+    "priority": "P1",
+    "summary": "Comprendre processus, mémoire, fichiers, permissions et couches matérielles.",
+    "lessons": [
+      [
+        "01",
+        "Du programme au processeur",
+        "Un programme source est transformé en instructions exécutables par une chaîne d’outils. Le processeur exécute des instructions, manipule registres et mémoire ; le système d’exploitation arbitre les ressources et fournit des abstractions. Distingue code source, processus en cours d’exécution et fichier exécutable.",
+        "Schématiser source → compilateur/interpréteur → instructions → processus → appels système.",
+        "Tracer le parcours d’un programme C compilé et d’un script Python ; comparer compilation, interprétation et exécution sans prétendre que les frontières sont absolues.",
+        "https://pages.cs.wisc.edu/~remzi/OSTEP/"
+      ],
+      [
+        "02",
+        "Processus, threads et concurrence",
+        "Un processus possède un espace d’adressage et des ressources ; un thread partage une partie de l’état du processus. La concurrence concerne des tâches dont les exécutions se chevauchent ; le parallélisme est l’exécution simultanée. Les accès partagés peuvent produire des courses critiques ; synchronisation et conception réduisent ces risques.",
+        "Deux tâches incrémentent une même variable : sans synchronisation, le résultat peut différer de la somme attendue.",
+        "Dessiner un scénario de course critique et expliquer comment une section critique ou une file de messages peut l’éviter.",
+        "https://pages.cs.wisc.edu/~remzi/OSTEP/"
+      ],
+      [
+        "03",
+        "Mémoire, fichiers et permissions",
+        "La mémoire virtuelle isole les espaces d’adressage et donne à chaque processus une vue abstraite de la mémoire. Les systèmes de fichiers organisent noms, répertoires et métadonnées. Les permissions doivent suivre le moindre privilège : donner uniquement les droits nécessaires.",
+        "Sous Linux : pwd, ls -la, chmod et ps affichent respectivement le dossier, les fichiers, les permissions et les processus.",
+        "Dans un environnement Linux local ou virtuel, explorer processus et permissions ; expliquer les effets d’un chmod sur un fichier de test uniquement.",
+        "https://linuxjourney.com/"
+      ],
+      [
+        "04",
+        "Shell, scripts et outils de diagnostic",
+        "Un shell exécute des commandes et permet de combiner des outils. Les codes de retour indiquent généralement succès ou échec. Les redirections et pipelines relient les sorties et entrées. Un script fiable vérifie les arguments, traite les erreurs et évite les commandes destructrices non confirmées.",
+        "python --version\ngit status\n# Sous Linux/macOS : echo $?",
+        "Créer un script de diagnostic non destructif qui collecte versions, dossier courant et état Git, puis produit un rapport texte.",
+        "https://linuxjourney.com/"
+      ]
+    ]
+  },
+  {
+    "slug": "reseaux-internet",
+    "title": "Informatique — Réseaux, Internet et protocoles",
+    "track": "Réseaux & infrastructures",
+    "level": "Fondamental → intermédiaire",
+    "hours": "25–40 h",
+    "priority": "P1",
+    "summary": "Comprendre IP, DNS, TCP, TLS, HTTP et diagnostiquer une connexion.",
+    "lessons": [
+      [
+        "01",
+        "Modèle en couches et adressage IP",
+        "Les modèles en couches séparent les responsabilités : accès réseau, IP, transport et application. Une adresse IP identifie une interface sur un réseau ; un masque ou préfixe détermine la partie réseau. Les ports distinguent plusieurs services sur une même machine. Les adresses privées ne sont pas routées directement sur Internet.",
+        "Exemple de préfixe : 192.168.1.0/24 couvre les adresses de 192.168.1.0 à 192.168.1.255, avec adresses utilisables dépendant du contexte IPv4.",
+        "Dessiner le chemin d’une requête entre ordinateur, routeur, DNS et serveur ; identifier IP source, destination et port à chaque étape.",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"
+      ],
+      [
+        "02",
+        "DNS, TCP, UDP et TLS",
+        "DNS traduit les noms en enregistrements comme A/AAAA. TCP fournit un flux fiable ordonné ; UDP envoie des datagrammes sans garantie de livraison. TLS protège la confidentialité et l’intégrité et authentifie généralement le serveur via certificats. Aucun protocole n’élimine les erreurs de configuration ou les risques applicatifs.",
+        "nslookup example.com\n# Sur Windows : ipconfig /all",
+        "Comparer résolution DNS et connexion TCP à un service, puis expliquer ce que TLS protège et ce qu’il ne protège pas.",
+        "https://www.cloudflare.com/learning/dns/what-is-dns/"
+      ],
+      [
+        "03",
+        "HTTP : requêtes, réponses et cookies",
+        "HTTP associe méthode, URL, en-têtes et éventuellement corps à une requête. Les codes 2xx indiquent généralement le succès, 3xx une redirection, 4xx une erreur côté client et 5xx une erreur côté serveur. Les cookies de session doivent être configurés avec des attributs appropriés ; les données sensibles ne doivent pas être exposées dans les URL.",
+        "Une requête GET lit une ressource ; POST envoie des données pour traitement. Les méthodes et codes sont des contrats d’API, pas des mécanismes d’autorisation automatiques.",
+        "Analyser une requête de formulaire et documenter méthode, en-têtes, code de réponse, cookies et risques de confidentialité.",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP"
+      ],
+      [
+        "04",
+        "Diagnostic réseau responsable",
+        "Le diagnostic part d’hypothèses simples : interface, passerelle, résolution DNS, routage, port et application. ping, tracert/traceroute et nslookup répondent à des questions différentes et peuvent être filtrés. N’effectue pas de balayage ou de test intrusif sur un réseau sans autorisation.",
+        "Windows : ipconfig, nslookup, tracert. Linux : ip addr, ip route, dig, traceroute selon les outils installés.",
+        "Écrire une procédure de diagnostic pour « le site ne s’ouvre pas » en séparant DNS, connectivité, TLS et serveur.",
+        "https://www.cloudflare.com/learning/network-layer/what-is-a-computer-network/"
+      ]
+    ]
+  },
+  {
+    "slug": "bases-donnees",
+    "title": "Informatique — Bases de données et SQL",
+    "track": "Données & backend",
+    "level": "Débutant → intermédiaire",
+    "hours": "25–40 h",
+    "priority": "P1",
+    "summary": "Modéliser les données, interroger SQL et préserver cohérence et sécurité.",
+    "lessons": [
+      [
+        "01",
+        "Modèle relationnel et normalisation",
+        "Une relation se représente par une table ; une clé primaire identifie une ligne, une clé étrangère référence une autre table. La normalisation réduit les redondances et anomalies de mise à jour. Le modèle doit refléter les entités et relations réelles, pas seulement la forme d’un écran.",
+        "Tables etudiants(id, nom) et notes(id, etudiant_id, valeur) séparent l’identité de l’étudiant des notes multiples.",
+        "Modéliser une bibliothèque avec livres, exemplaires, personnes et emprunts ; justifier clés et cardinalités.",
+        "https://sqlbolt.com/"
+      ],
+      [
+        "02",
+        "SQL : sélection, jointures et agrégations",
+        "SELECT projette des colonnes ; WHERE filtre les lignes ; JOIN relie les tables ; GROUP BY agrège ; HAVING filtre les groupes. Une jointure peut multiplier les lignes si la relation est plusieurs-à-plusieurs. Il faut comprendre le résultat attendu avant d’ajouter DISTINCT qui peut masquer un problème de modèle.",
+        "SELECT etudiant_id, AVG(valeur) AS moyenne FROM notes GROUP BY etudiant_id;",
+        "Écrire des requêtes pour afficher les emprunts en retard, le nombre d’emprunts par personne et les livres jamais empruntés.",
+        "https://sqlbolt.com/"
+      ],
+      [
+        "03",
+        "Transactions, contraintes et index",
+        "Une transaction regroupe des opérations qui doivent réussir ou échouer ensemble. Les propriétés ACID décrivent atomicité, cohérence, isolation et durabilité. Les contraintes empêchent les données invalides ; un index accélère certaines lectures mais coûte de l’espace et ralentit certaines écritures. Mesure avant d’optimiser.",
+        "BEGIN; UPDATE comptes SET solde=solde-100 WHERE id=1; UPDATE comptes SET solde=solde+100 WHERE id=2; COMMIT;",
+        "Construire un transfert fictif entre deux comptes et prouver par un test que l’échec d’une étape n’entraîne pas une mise à jour partielle.",
+        "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+      ],
+      [
+        "04",
+        "Sécurité des données et sauvegardes",
+        "Utilise des requêtes paramétrées, des permissions minimales et des sauvegardes testées. Les sauvegardes ne sont fiables que si leur restauration est vérifiée. Évite les données personnelles réelles dans les jeux de test ; documente conservation et suppression.",
+        "Python sqlite3 : cursor.execute(\"SELECT * FROM users WHERE username = ?\", (username,))",
+        "Créer une base SQLite d’entraînement, écrire une sauvegarde, la restaurer dans un autre fichier et tester l’intégrité des données.",
+        "https://docs.python.org/3/library/sqlite3.html"
+      ]
+    ]
+  },
+  {
+    "slug": "genie-logiciel",
+    "title": "Génie logiciel — Conception, tests et maintenance",
+    "track": "Génie logiciel",
+    "level": "Débutant → intermédiaire",
+    "hours": "30–45 h",
+    "priority": "P1",
+    "summary": "Transformer un besoin flou en logiciel testable, maintenable et livrable en équipe.",
+    "lessons": [
+      [
+        "01",
+        "Besoins, exigences et cas d’usage",
+        "Une exigence décrit un besoin observable et vérifiable. Distingue exigences fonctionnelles (ce que le système fait) et non fonctionnelles (performance, sécurité, accessibilité, disponibilité). Un cas d’usage précise acteur, préconditions, scénario nominal, variantes et erreurs. Évite les formulations vagues comme « rapide » sans mesure.",
+        "Exigence testable : « Pour 95 % des requêtes du jeu de test, la réponse arrive en moins de 300 ms sur l’environnement défini. »",
+        "Prendre un projet de bot et écrire cinq exigences testables, trois cas d’usage et une liste explicite de contraintes.",
+        "https://www.sei.cmu.edu/our-work/software-architecture/"
+      ],
+      [
+        "02",
+        "Architecture et séparation des responsabilités",
+        "Une architecture répartit le système en composants avec responsabilités et interfaces claires. Séparer présentation, logique métier et accès aux données facilite tests et évolution. Une abstraction est utile si elle réduit la complexité réelle ; une architecture inutilement compliquée ralentit le projet. Documente les décisions qui ont des conséquences durables.",
+        "Interface CLI → services métier → dépôt de données ; les tests métier peuvent remplacer le dépôt par un faux contrôlé.",
+        "Dessiner l’architecture d’une application de tâches, définir les interfaces et expliquer comment tester la logique sans serveur ni base réelle.",
+        "https://martinfowler.com/architecture/"
+      ],
+      [
+        "03",
+        "Tests unitaires, intégration et système",
+        "Un test unitaire cible une petite unité ; un test d’intégration vérifie la coopération entre composants ; un test de bout en bout couvre un parcours utilisateur. Les tests doivent vérifier comportements et invariants, pas seulement répéter l’implémentation. Les tests négatifs et limites sont essentiels.",
+        "Cas de test d’une fonction moyenne : liste normale, liste vide, valeurs non numériques et valeurs limites.",
+        "Construire une stratégie de tests avec niveaux, données de test, résultats attendus et critères de sortie pour le gestionnaire de notes.",
+        "https://docs.pytest.org/en/stable/"
+      ],
+      [
+        "04",
+        "Revue de code, dette technique et livraison",
+        "Une revue recherche compréhension, correction, sécurité, lisibilité et tests. Les commentaires doivent être précis et respectueux. La dette technique est un compromis dont il faut connaître le coût, pas une excuse permanente. Une livraison inclut version, changelog, procédures d’installation, sauvegarde et limites connues.",
+        "Checklist de revue : contrat, erreurs, permissions, secrets, tests, documentation, compatibilité et lisibilité.",
+        "Faire une revue croisée d’un projet entre deux camarades, consigner les défauts par priorité et publier une version documentée.",
+        "https://google.github.io/eng-practices/review/"
+      ]
+    ]
+  },
+  {
+    "slug": "ia-science-donnees",
+    "title": "Données et intelligence artificielle — bases scientifiques",
+    "track": "Données, statistiques & IA",
+    "level": "Maths de base → intermédiaire",
+    "hours": "35–55 h",
+    "priority": "P2",
+    "summary": "Préparer des données, mesurer l’incertitude et évaluer un modèle sans se tromper sur les résultats.",
+    "lessons": [
+      [
+        "01",
+        "Données, biais et qualité",
+        "Un jeu de données contient observations, variables, unités et valeurs manquantes. Il faut vérifier doublons, valeurs impossibles, provenance et définition des champs. Un échantillon biaisé peut conduire à une conclusion trompeuse même si les calculs sont exacts. La qualité et la confidentialité font partie du travail technique.",
+        "Séparer données brutes immuables, données nettoyées et rapport de transformations.",
+        "Créer un rapport qualité sur un CSV fictif : colonnes manquantes, doublons, types incohérents et valeurs extrêmes.",
+        "https://pandas.pydata.org/docs/getting_started/intro_tutorials/"
+      ],
+      [
+        "02",
+        "Statistiques descriptives et incertitude",
+        "La moyenne est sensible aux valeurs extrêmes ; la médiane est plus robuste. La variance et l’écart-type décrivent la dispersion selon des conventions définies. Une corrélation mesure une association, pas nécessairement une causalité. Toute mesure doit être interprétée avec le contexte et les limites de l’échantillon.",
+        "Comparer moyenne et médiane d’un ensemble de salaires fictifs contenant une valeur exceptionnellement élevée.",
+        "Analyser un petit jeu de données, choisir des statistiques adaptées et rédiger trois conclusions prudentes sans confondre association et causalité.",
+        "https://www.openintro.org/book/os/"
+      ],
+      [
+        "03",
+        "Algèbre linéaire pour l’apprentissage",
+        "Les données numériques peuvent être représentées comme des vecteurs et matrices. Les opérations vectorisées évitent souvent les boucles Python explicites et exploitent des bibliothèques optimisées. La normalisation des variables peut améliorer certains modèles, mais elle doit être ajustée uniquement sur l’ensemble d’entraînement pour éviter les fuites de données.",
+        "Un tableau de n observations et p variables se représente souvent par une matrice X de forme (n,p).",
+        "Avec NumPy, calculer moyenne et écart-type par colonne, standardiser des données fictives et vérifier que les transformations sont reproductibles.",
+        "https://numpy.org/doc/stable/user/absolute_beginners.html"
+      ],
+      [
+        "04",
+        "Apprentissage supervisé et évaluation",
+        "Un modèle apprend une relation à partir d’exemples étiquetés. Sépare entraînement, validation et test ; le test ne sert pas à régler les hyperparamètres. Pour la classification, l’accuracy peut masquer un mauvais résultat sur une classe rare : examiner précision, rappel et matrice de confusion. Les modèles peuvent surapprendre.",
+        "Comparer un modèle simple à une règle de base avant d’interpréter un score.",
+        "Définir un protocole d’évaluation sur un dataset public, comparer à une baseline et rédiger les limites, risques de fuite et métriques pertinentes.",
+        "https://scikit-learn.org/stable/getting_started.html"
+      ]
+    ]
+  },
+  {
+    "slug": "c-fondations",
+    "title": "Programmation C — mémoire et compilation",
+    "track": "Programmation système",
+    "level": "Débutant → intermédiaire",
+    "hours": "25–40 h",
+    "priority": "P2",
+    "summary": "Comprendre compilation, types, pointeurs, mémoire et comportement indéfini.",
+    "lessons": [
+      [
+        "01",
+        "Compilation et types",
+        "Le C est compilé en code machine via préprocesseur, compilateur, assembleur et éditeur de liens. Les types définissent représentation et opérations valides. Un programme qui compile peut encore être incorrect ; les avertissements du compilateur sont des signaux à traiter, pas à ignorer.",
+        "gcc -Wall -Wextra -Wpedantic main.c -o main",
+        "Compiler un petit programme avec avertissements activés, corriger les avertissements et documenter chaque étape de la chaîne.",
+        "https://www.learn-c.org/"
+      ],
+      [
+        "02",
+        "Pointeurs et durée de vie",
+        "Un pointeur contient une adresse. Il doit pointer vers un objet valide avant d’être déréférencé. Une variable locale cesse d’exister à la fin de son bloc ; retourner l’adresse d’une variable locale crée un pointeur invalide. Distingue adresse, valeur pointée, tableau et arithmétique de pointeurs.",
+        "int x=42; int *p=&x; printf(\"%d\\n\", *p);",
+        "Dessiner la mémoire d’un tableau et d’un pointeur, puis identifier des exemples valides et invalides sans exécuter volontairement de comportement indéfini.",
+        "https://beej.us/guide/bgc/"
+      ],
+      [
+        "03",
+        "Allocation dynamique et erreurs",
+        "malloc/calloc réservent de la mémoire dynamique et free la libère. Vérifie l’échec d’allocation, ne libère pas deux fois et n’utilise pas un pointeur après libération. Les fuites et dépassements de tampon peuvent causer pannes ou vulnérabilités. Préfère des tailles contrôlées et des fonctions qui reçoivent explicitement les capacités des buffers.",
+        "int *values = malloc(n * sizeof *values);\nif (values == NULL) { /* traiter l’échec */ }\n/* utiliser values */\nfree(values);",
+        "Créer un programme de traitement d’un tableau dynamique avec validations de taille, vérification d’allocation et libération sur tous les chemins de sortie.",
+        "https://beej.us/guide/bgc/"
+      ],
+      [
+        "04",
+        "Débogage, tests et outils",
+        "Les erreurs mémoire peuvent être difficiles à reproduire. Active les avertissements et utilise des outils de diagnostic comme AddressSanitizer quand le compilateur le permet. Réduis un bug à un exemple minimal et écris un test de non-régression. Ne considère pas qu’un test réussi prouve l’absence de défauts.",
+        "gcc -g -fsanitize=address -fno-omit-frame-pointer main.c -o main",
+        "Corriger un dépassement de tableau dans un programme de test, expliquer la cause et conserver un cas de test qui empêche sa réapparition.",
+        "https://www.learn-c.org/"
+      ]
+    ]
+  },
+  {
+    "slug": "probabilites-statistiques",
+    "title": "Mathématiques — Probabilités et statistiques",
+    "track": "Probabilités & inférence",
+    "level": "L1 → L2",
+    "hours": "25–40 h",
+    "priority": "P0",
+    "summary": "Modéliser l’incertitude, raisonner sur les événements et interpréter des données avec prudence.",
+    "lessons": [
+      [
+        "01",
+        "Univers, événements et probabilité",
+        "Un modèle probabiliste précise un univers Ω, les événements et une mesure de probabilité. Pour des issues équiprobables, P(A)=|A|/|Ω|, mais l’équiprobabilité doit être justifiée. Les règles fondamentales sont P(Ω)=1, P(∅)=0 et P(A∪B)=P(A)+P(B)−P(A∩B).",
+        "Pour un dé équilibré, P(obtenir un nombre pair)=3/6=1/2. Le modèle suppose un dé équilibré et un lancer correctement effectué.",
+        "Modéliser trois expériences, définir Ω et les événements, calculer leurs probabilités et expliciter les hypothèses d’équiprobabilité.",
+        "https://www.openintro.org/book/os/"
+      ],
+      [
+        "02",
+        "Probabilité conditionnelle et indépendance",
+        "P(A|B)=P(A∩B)/P(B) si P(B)>0. L’indépendance signifie P(A∩B)=P(A)P(B), équivalente à P(A|B)=P(A) lorsque les probabilités sont définies. Ne confonds pas indépendance et incompatibilité : deux événements incompatibles de probabilités positives ne sont pas indépendants.",
+        "Si 30 personnes sur 100 étudient Python et 12 de ces 30 étudient aussi C, alors P(C|Python)=12/30=0,4 dans cet échantillon.",
+        "Résoudre un problème d’urne avec et sans remise ; comparer indépendance, incompatibilité et probabilité conditionnelle.",
+        "https://www.openintro.org/book/os/"
+      ],
+      [
+        "03",
+        "Variables aléatoires et espérance",
+        "Une variable aléatoire associe une valeur numérique aux issues. L’espérance est une moyenne théorique pondérée par les probabilités, pas une garantie pour une réalisation individuelle. La variance mesure la dispersion autour de l’espérance. Pour une variable discrète, E(X)=Σx·P(X=x).",
+        "Pour un gain X prenant 0 avec probabilité 1/2 et 10 avec probabilité 1/2, E(X)=5.",
+        "Calculer espérance et variance d’un jeu fictif, puis expliquer pourquoi l’espérance n’est pas nécessairement le résultat d’une partie.",
+        "https://www.openintro.org/book/os/"
+      ],
+      [
+        "04",
+        "Échantillonnage et intervalles",
+        "Une statistique calculée sur un échantillon varie d’un échantillon à l’autre. Un intervalle de confiance s’interprète selon une procédure et ses hypothèses ; il ne signifie pas automatiquement qu’un paramètre fixe a 95 % de probabilité d’être dans l’intervalle observé. Biais d’échantillonnage, dépendance et taille insuffisante limitent les conclusions.",
+        "Avant d’interpréter une moyenne, préciser population visée, méthode d’échantillonnage, taille et incertitude.",
+        "Rédiger un rapport descriptif sur un jeu de données public en séparant faits observés, incertitude, biais possibles et conclusions non justifiées.",
+        "https://www.openintro.org/book/os/"
+      ]
+    ]
+  },
+  {
+    "slug": "calcul-scientifique",
+    "title": "Mathématiques — Méthodes numériques et calcul scientifique",
+    "track": "Calcul scientifique",
+    "level": "L1 → L3",
+    "hours": "25–40 h",
+    "priority": "P1",
+    "summary": "Comprendre approximation, erreurs numériques et méthodes de résolution utiles à la modélisation.",
+    "lessons": [
+      [
+        "01",
+        "Erreur, précision et stabilité",
+        "Les nombres à virgule flottante représentent un ensemble fini de valeurs ; de nombreuses décimales réelles sont approximées. L’erreur absolue est |x̂−x| et l’erreur relative la rapporte à |x| lorsque x≠0. Une méthode stable limite l’amplification des erreurs ; afficher plus de chiffres ne corrige pas une méthode instable.",
+        "En Python, 0.1+0.2 peut ne pas être exactement égal à 0.3 en binaire flottant. Comparer avec une tolérance adaptée au problème.",
+        "Comparer erreurs absolue et relative, tester une annulation numérique et choisir une règle de comparaison à tolérance justifiée.",
+        "https://numpy.org/doc/stable/user/basics.types.html"
+      ],
+      [
+        "02",
+        "Résolution numérique d’équations",
+        "La dichotomie cherche une racine dans un intervalle où une fonction continue change de signe ; elle converge en réduisant l’intervalle mais exige un encadrement valide. Newton utilise la tangente et peut converger rapidement, mais dépend du point initial et du comportement de la dérivée. Toute méthode doit préciser un critère d’arrêt et un plafond d’itérations.",
+        "Dichotomie : garder [a,b] avec f(a)f(b)≤0 et remplacer la borne qui ne conserve pas le changement de signe.",
+        "Implémenter dichotomie avec tolérance et nombre maximal d’itérations ; comparer au résultat attendu et tester un intervalle invalide.",
+        "https://docs.scipy.org/doc/scipy/reference/optimize.html"
+      ],
+      [
+        "03",
+        "Interpolation et approximation",
+        "L’interpolation construit une fonction passant par des points donnés ; l’approximation vise une représentation adaptée, souvent en minimisant une erreur. Un polynôme de degré élevé peut osciller fortement. Les splines ou modèles plus simples peuvent mieux se comporter. Le choix dépend du phénomène et du bruit de mesure.",
+        "Tracer des points expérimentaux puis comparer interpolation et ajustement linéaire sur les mêmes données.",
+        "Utiliser NumPy ou SciPy sur un petit jeu de mesures synthétiques ; comparer erreur d’ajustement, extrapolation et sensibilité au bruit.",
+        "https://docs.scipy.org/doc/scipy/tutorial/interpolate.html"
+      ]
+    ]
+  },
+  {
+    "slug": "devops-qualite",
+    "title": "Ingénierie — Tests automatisés, intégration continue et livraison",
+    "track": "DevOps & qualité",
+    "level": "Intermédiaire",
+    "hours": "20–35 h",
+    "priority": "P2",
+    "summary": "Automatiser les vérifications, préparer des versions reproductibles et surveiller la qualité logicielle.",
+    "lessons": [
+      [
+        "01",
+        "Environnements reproductibles",
+        "Un projet reproductible déclare sa version de langage, ses dépendances et ses étapes de démarrage. Un environnement virtuel évite de mélanger les bibliothèques entre projets. Les versions doivent être contrôlées ; les secrets, caches et données privées ne doivent pas être committés.",
+        "python -m venv .venv\npython -m pip freeze > requirements.txt",
+        "Créer un environnement isolé, installer les dépendances depuis un fichier et vérifier l’installation sur un clone propre du dépôt.",
+        "https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/"
+      ],
+      [
+        "02",
+        "Pipeline d’intégration continue",
+        "Une pipeline CI lance automatiquement des contrôles reproductibles à chaque changement : style, tests, analyse statique et éventuellement construction d’un paquet. Un test qui échoue doit empêcher la livraison selon une règle connue. Les secrets de pipeline doivent être protégés et les permissions minimales.",
+        "Étapes typiques : checkout, installer les dépendances, lancer les tests, publier le rapport de résultats.",
+        "Écrire un workflow CI pour exécuter les tests d’un projet Python et expliquer ce qui doit se passer si un test échoue.",
+        "https://docs.github.com/en/actions"
+      ],
+      [
+        "03",
+        "Journalisation, observabilité et incidents",
+        "Les logs décrivent des événements ; les métriques mesurent des tendances et les traces relient des opérations entre services. Évite les mots de passe, jetons et données personnelles dans les logs. Une procédure d’incident indique impact, détection, mitigation, restauration et leçons apprises.",
+        "Un log utile comprend un horodatage, un niveau, une action et un identifiant de corrélation non sensible.",
+        "Ajouter des logs structurés à une application de tâches, provoquer une erreur contrôlée et rédiger une fiche de diagnostic sans divulguer de secrets.",
+        "https://12factor.net/logs"
+      ]
+    ]
+  },
+  {
+    "slug": "systemes-distribues",
+    "title": "Systèmes distribués et cloud — principes fondamentaux",
+    "track": "Cloud & systèmes distribués",
+    "level": "Intermédiaire → avancé",
+    "hours": "25–40 h",
+    "priority": "P3",
+    "summary": "Comprendre latence, pannes partielles, cohérence, files de messages et limites des services distants.",
+    "lessons": [
+      [
+        "01",
+        "Latence, pannes et délais",
+        "Un système distribué relie des composants qui communiquent par réseau ; les messages peuvent être retardés, perdus ou répétés. Une panne partielle est possible : un composant répond tandis qu’un autre est inaccessible. Définis des timeouts et des erreurs explicites au lieu d’attendre indéfiniment.",
+        "Un appel API devrait avoir un timeout, une stratégie de reprise bornée et une réponse claire si le service reste indisponible.",
+        "Dessiner les modes de panne d’un bot qui dépend d’une API et préciser ce que l’utilisateur voit dans chaque cas.",
+        "https://www.cloudcomputingpatterns.org/"
+      ],
+      [
+        "02",
+        "Idempotence et reprises",
+        "Une opération est idempotente si la répéter produit le même effet final. Les reprises sans idempotence peuvent créer des doublons, par exemple deux paiements ou deux tâches. Un identifiant de requête et une contrainte d’unicité peuvent permettre de reconnaître une répétition.",
+        "Avant de réessayer une création après un timeout, définir comment détecter si la première tentative a déjà réussi.",
+        "Concevoir une API de création de tâches qui gère une requête répétée sans dupliquer la tâche.",
+        "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+      ],
+      [
+        "03",
+        "Cohérence, cache et files de messages",
+        "Un cache réduit la latence mais peut devenir obsolète. Une file découple producteurs et consommateurs mais exige de gérer messages répétés, erreurs et ordre. Les garanties de livraison varient ; « exactement une fois » demande des précisions sur le périmètre et les effets externes.",
+        "Un consommateur peut marquer un message traité avec un identifiant unique et rendre le traitement idempotent.",
+        "Modéliser un système de tâches asynchrones, définir la stratégie de reprise, la déduplication, la rétention et les indicateurs de surveillance.",
+        "https://www.cloudcomputingpatterns.org/"
+      ]
+    ]
+  },
+  {
+    "slug": "ux-accessibilite",
+    "title": "Conception d’interfaces, UX et accessibilité",
+    "track": "Produit & expérience utilisateur",
+    "level": "Fondamental → intermédiaire",
+    "hours": "15–25 h",
+    "priority": "P2",
+    "summary": "Concevoir des interfaces compréhensibles, inclusives et testées auprès de personnes réelles.",
+    "lessons": [
+      [
+        "01",
+        "Besoins utilisateurs et parcours",
+        "La conception commence par les tâches, contraintes et erreurs possibles des utilisateurs, pas par la décoration. Un parcours décrit les étapes pour atteindre un objectif et les points où l’utilisateur peut se perdre. Les hypothèses doivent être vérifiées par des retours réels, même avec un petit nombre de testeurs.",
+        "Pour partager un document, l’utilisateur doit savoir quel groupe est visé, qui pourra le télécharger et comment retrouver le fichier.",
+        "Décrire trois profils d’usage non sensibles, dessiner leur parcours et identifier les informations manquantes à chaque étape.",
+        "https://www.nngroup.com/articles/ten-usability-heuristics/"
+      ],
+      [
+        "02",
+        "Accessibilité et navigation clavier",
+        "Une interface accessible offre structure sémantique, contraste suffisant, focus visible, libellés explicites et fonctionnement au clavier. La couleur ne doit pas être le seul moyen de communiquer un état. Les champs doivent présenter des erreurs compréhensibles et associées au contrôle concerné.",
+        "Associer label et input, conserver un ordre de tabulation logique et fournir un message de validation qui indique comment corriger l’erreur.",
+        "Tester un formulaire uniquement au clavier, relever les obstacles et proposer des corrections mesurables.",
+        "https://www.w3.org/WAI/fundamentals/accessibility-intro/"
+      ],
+      [
+        "03",
+        "Tests utilisateurs et itération",
+        "Un test d’utilisabilité donne une tâche réaliste et observe ce que la personne fait, sans lui dicter les clics. Note les erreurs, hésitations et résultats, puis classe les problèmes selon fréquence et gravité. Les opinions isolées sont des indices, pas automatiquement une vérité générale.",
+        "Demander à un camarade de retrouver une leçon et partager un fichier sans lui expliquer l’interface ; observer où il hésite.",
+        "Organiser une courte séance de test, consigner observations et priorités, corriger un problème et refaire le test.",
+        "https://www.nngroup.com/articles/usability-testing-101/"
+      ]
+    ]
+  },
+  {
+    "slug": "langages-compilation",
+    "title": "Langages de programmation et compilation",
+    "track": "Théorie informatique",
+    "level": "L2 → L3",
+    "hours": "25–40 h",
+    "priority": "P3",
+    "summary": "Découvrir grammaires, analyse syntaxique, représentation intermédiaire et génération de code.",
+    "lessons": [
+      [
+        "01",
+        "Syntaxe, grammaires et analyse",
+        "Un langage possède une syntaxe et une sémantique. Une grammaire décrit les constructions permises ; l’analyse lexicale forme des jetons, puis l’analyse syntaxique construit une structure comme un arbre. Un programme syntaxiquement valide peut rester sémantiquement incorrect.",
+        "Pour une expression arithmétique, la grammaire doit exprimer la priorité de la multiplication sur l’addition et le rôle des parenthèses.",
+        "Définir une grammaire simplifiée pour des expressions entières, construire un arbre syntaxique et tester les expressions invalides.",
+        "https://craftinginterpreters.com/"
+      ],
+      [
+        "02",
+        "Interpréteur et représentation intermédiaire",
+        "Un interpréteur évalue un programme selon ses règles ; un compilateur transforme le programme en une autre représentation puis en code exécutable. Une représentation intermédiaire facilite optimisations et portage. Les erreurs doivent signaler la position et la nature du problème sans inventer de correction silencieuse.",
+        "Une expression 2+3*4 peut être représentée comme un arbre où + est racine et * le sous-arbre droit.",
+        "Écrire un mini-interpréteur pour addition, multiplication et parenthèses, avec messages d’erreur pour syntaxe incorrecte.",
+        "https://craftinginterpreters.com/"
+      ],
+      [
+        "03",
+        "Sémantique et optimisation",
+        "Une optimisation doit préserver le comportement observable selon le modèle du langage. Certaines transformations sont invalides si elles changent débordement, effets de bord ou ordre d’évaluation. Mesurer les performances et établir la correction avant d’optimiser.",
+        "Le pliage de constantes transforme 2+3 en 5 lorsque l’expression n’a pas d’effet de bord et que les règles numériques le permettent.",
+        "Ajouter une optimisation simple à un mini-interpréteur, puis comparer résultats avant/après sur une suite de tests et décrire les limites.",
+        "https://craftinginterpreters.com/"
+      ]
+    ]
+  }
+]

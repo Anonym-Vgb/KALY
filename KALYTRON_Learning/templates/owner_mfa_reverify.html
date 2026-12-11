@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Revalidation propriétaire — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="ops-shell"><header class="ops-hero"><div><span class="ops-kicker">CONTRÔLE SUPPLÉMENTAIRE</span><h1>Reconfirmer ton identité</h1><p>Cette opération nécessite une nouvelle vérification. Aucun paiement, export ou changement sensible n’a été appliqué pour le moment.</p></div><a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a></header>
+<section class="ops-panel ops-mfa-challenge"><div class="owner-mfa-symbol">⛨</div><h2>Code de sécurité</h2><p>Utilise ton application d’authentification ou un code de secours encore valide.</p><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label for="stepup-code">Code</label><input id="stepup-code" class="owner-mfa-code" name="code" autocomplete="one-time-code" inputmode="numeric" required maxlength="32" autofocus><button class="button primary" type="submit">Revalider</button></form></section></section>
+{% endblock %}

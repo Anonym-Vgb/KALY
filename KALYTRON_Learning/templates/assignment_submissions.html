@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Copies — {{ assignment.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('assignments') }}">← Retour aux devoirs</a>
+<header class="page-heading assignment-grade-heading">
+  <div><span class="eyebrow">CORRECTION PÉDAGOGIQUE</span><h1>{{ assignment.title }}</h1><p class="muted">{{ assignment.course_title }} · Note maximale : {{ assignment.max_points }} points</p></div>
+</header>
+<div class="assignment-submissions-list">
+{% for s in submissions %}
+<section class="panel assignment-submission-card">
+  <header class="assignment-submission-header">
+    <div><span class="eyebrow">COPIE D’ÉLÈVE</span><h2>{{ s.display_name }}</h2><p class="muted">Remis le {{ s.submitted_at }}</p></div>
+    {% if s.score is not none %}<span class="assignment-graded-badge">Corrigé · {{ s.score }}/{{ assignment.max_points }}</span>{% else %}<span class="assignment-pending-badge">Correction attendue</span>{% endif %}
+  </header>
+  <div class="assignment-student-response"><span class="tutor-field-label">RÉPONSE REMISE</span><div class="assignment-full-copy">{{ s.answer_text }}</div></div>
+  {% if s.score is not none %}<div class="assignment-existing-feedback"><strong>Retour déjà enregistré</strong><p>{{ s.feedback or 'Aucune explication enregistrée.' }}</p></div>{% endif %}
+  <form method="post" action="{{ url_for('assignment_grade',assignment_id=assignment.id,user_id=s.user_id) }}" class="assignment-grade-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Note sur {{ assignment.max_points }} points
+      <input type="number" name="score" min="0" max="{{ assignment.max_points }}" step="0.5" value="{{ s.score if s.score is not none else '' }}" required>
+    </label>
+    <label>Explications et conseils de progression
+      <textarea name="feedback" maxlength="4000" rows="4" placeholder="Précise les réussites, les erreurs et comment progresser.">{{ s.feedback or '' }}</textarea>
+    </label>
+    <button class="button primary" type="submit">Enregistrer la correction</button>
+  </form>
+</section>
+{% else %}
+<div class="empty-state"><h2>Aucune copie remise</h2><p>Les travaux rendus apparaîtront ici pour être corrigés.</p></div>
+{% endfor %}
+</div>
+{% endblock %}

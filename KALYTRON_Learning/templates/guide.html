@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Guide de démarrage — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="guide-page">
+  <div class="page-heading"><div><span class="eyebrow">{{ guide.eyebrow }}</span><h1>{{ guide.title }}</h1><p class="muted">{{ guide.intro }}</p></div><a class="button secondary" href="{{ url_for('admin') if current_user.role in ['owner','admin'] else url_for('dashboard') }}">Retour à mon espace</a></div>
+  <div class="onboarding-step-grid guide-step-grid">{% for step in guide.steps %}<article class="onboarding-step"><span class="onboarding-step-index">{{ '%02d'|format(loop.index) }}</span><h2>{{ step.title }}</h2><p>{{ step.body }}</p><a class="button secondary" data-complete-onboarding href="{{ step.url }}">{{ step.action }} ↗</a></article>{% endfor %}</div>
+  <section class="push-help-panel"><div><span class="eyebrow">RESTER INFORMÉ</span><h2>Notifications hors application</h2><p>Sur la page Notifications, choisis « Activer les notifications hors application » et accepte la demande du navigateur. Cette fonction dépend de la configuration Web Push du site et du navigateur utilisé.</p></div><a class="button primary" href="{{ url_for('notifications_page') }}">Gérer mes notifications</a></section>
+</section>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}Supervision professionnelle — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="owner-surveillance-page" id="owner-call-surveillance"
+     data-current-user-id="{{ current_user.id }}"
+     data-tab-session="{{ session.get('auth_tab_session','') }}"
+     data-csrf="{{ csrf_token() }}"
+     data-calls-api="{{ url_for('owner_surveillance_calls_api', tab_session=session.get('auth_tab_session','')) }}"
+     data-feed-api="{{ url_for('owner_live_feed', tab_session=session.get('auth_tab_session','')) }}"
+     data-join-base="{{ url_for('owner_surveillance_join_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+     data-leave-base="{{ url_for('owner_surveillance_leave_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+     data-signals-base="{{ url_for('live_call_signals_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}">
+  <header class="ops-hero">
+    <div>
+      <span class="ops-kicker"><i></i> OWNER CONTROL · SUPERVISION VISIBLE</span>
+      <h1>Centre de <em>supervision</em></h1>
+      <p>Suivi opérationnel en direct des appels professionnels. Les vignettes audio/vidéo ne s’activent qu’après une action de supervision explicite, journalisée et annoncée aux participants.</p>
+      <div class="ops-hero-links"><a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a><a class="button secondary" href="{{ url_for('owner_reports') }}">Signalements</a><a class="button secondary" href="{{ url_for('owner_system_check') }}">Diagnostic système</a></div>
+    </div>
+    <div class="ops-live-badge"><i></i><b id="ops-live-status">Connexion…</b><small>actualisation des appels toutes les 3 s</small></div>
+  </header>
+
+  <section class="ops-policy panel">
+    <div class="ops-policy-icon">⛨</div>
+    <div><b>Supervision transparente et sans enregistrement</b><p>Le propriétaire peut rejoindre un appel en mode réception uniquement. Sa présence apparaît dans la liste des participants et une notification est envoyée. Le site n’enregistre ni le son ni la vidéo. Les conversations écrites ne sont pas diffusées dans cette mosaïque : leur contenu n’est examiné que dans les outils de modération autorisés, notamment après signalement.</p></div>
+  </section>
+
+  <section class="ops-kpis">
+    <article class="ops-kpi"><small>APPELS ACTIFS</small><strong id="ops-active-count">—</strong><span>audio et vidéo</span></article>
+    <article class="ops-kpi"><small>PERSONNES EN APPEL</small><strong id="ops-participant-count">—</strong><span>présence déclarée par le navigateur</span></article>
+    <article class="ops-kpi"><small>FENÊTRES DE SUPERVISION</small><strong id="ops-monitored-count">0 / 3</strong><span>limite pour préserver les ressources</span></article>
+  </section>
+
+  <div class="ops-workspace-grid">
+    <section class="ops-call-list panel">
+      <div class="ops-section-head"><div><span class="eyebrow">01 · APPELS EN COURS</span><h2>Flux disponibles</h2><p>Choisis un motif avant d’ajouter une fenêtre à la mosaïque.</p></div><button class="button secondary small" type="button" id="ops-refresh">Actualiser</button></div>
+      <div id="ops-calls-list" class="ops-calls-list"><div class="ops-empty">Recherche des appels actifs…</div></div>
+      <div id="ops-call-error" class="ops-error" role="status" hidden></div>
+    </section>
+
+    <section class="ops-monitor-board panel">
+      <div class="ops-section-head"><div><span class="eyebrow">02 · MOSAÏQUE MULTI-APPELS</span><h2>Fenêtres de supervision</h2><p>Ajoute plusieurs appels, mets-en un au premier plan ou quitte chaque supervision séparément.</p></div><span class="ops-live-chip"><i></i> LIVE</span></div>
+      <div id="ops-monitor-grid" class="ops-monitor-grid"><div class="ops-empty ops-empty-board"><span>▣</span><b>Aucune fenêtre active</b><small>Les flux apparaîtront ici après le clic sur « Ajouter à la mosaïque ».</small></div></div>
+      <p class="ops-board-foot">Mode réception : le propriétaire n’active pas son propre micro ni sa caméra. L’aperçu dépend des flux envoyés par les participants et de la compatibilité réseau WebRTC.</p>
+    </section>
+  </div>
+
+  <section class="ops-activity panel">
+    <div class="ops-section-head"><div><span class="eyebrow">03 · JOURNAL OPÉRATIONNEL</span><h2>Activité récente du campus</h2><p>Événements et métadonnées uniquement, sans afficher le texte des conversations.</p></div><span id="ops-feed-time" class="muted small-text">—</span></div>
+    <div id="ops-event-feed" class="ops-event-feed"><div class="ops-empty">Chargement du journal…</div></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(()=>{
+ const root=document.getElementById('owner-call-surveillance'); if(!root||root.dataset.initialized==='1')return; root.dataset.initialized='1';
+ const $=(sel,el=root)=>el.querySelector(sel), $$=(sel,el=root)=>Array.from(el.querySelectorAll(sel));
+ const ownerId=Number(root.dataset.currentUserId||0), tab=root.dataset.tabSession, csrf=root.dataset.csrf;
+ const callsApi=root.dataset.callsApi, feedApi=root.dataset.feedApi;
+ const joinBase=root.dataset.joinBase, leaveBase=root.dataset.leaveBase, signalsBase=root.dataset.signalsBase;
+ const monitored=new Map(); let lastCalls=[], refreshBusy=false;
+ const fmt=n=>{n=Math.max(0,Number(n)||0);const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=Math.floor(n%60);return h?`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;};
+ const safe=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=String(value??'');return el;};
+ const withTab=url=>{const u=new URL(url,location.origin);if(tab)u.searchParams.set('tab_session',tab);return u.pathname+u.search;};
+ const callUrl=(base,id)=>{const u=new URL(base,location.origin);u.pathname=u.pathname.replace('/999999/','/'+Number(id)+'/');return withTab(u.pathname+u.search);};
+ async function api(url, options={}){const headers={'Accept':'application/json','X-Tab-Session':tab,...(options.headers||{})};if(options.method==='POST'){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}const response=await fetch(withTab(url),{credentials:'same-origin',cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Erreur ${response.status}`);return data;}
+ function setError(msg){const e=$('#ops-call-error');e.hidden=!msg;e.textContent=msg||'';}
+ function updateCounts(){const c=$('#ops-monitored-count');if(c)c.textContent=`${monitored.size} / 3`;}
+ function mkMediaTile(state,userId,stream){const old=state.tiles.get(userId);const who=(state.call.participants||[]).find(p=>Number(p.user_id)===Number(userId));const mode=state.call.media_mode;let tile=old;
+  if(!tile){tile=safe('div','ops-video-tile');tile.dataset.userId=String(userId);const media=document.createElement(mode==='video'?'video':'audio');media.autoplay=true;media.playsInline=true;media.setAttribute('playsinline','');media.controls=false;media.muted=true;const label=safe('span','ops-video-label',(who?.display_name||`Participant ${userId}`)+(who?.is_supervisor?' · Supervision':''));const status=safe('small','ops-video-status',who?.role==='owner'?'Responsable':'Participant');const sound=safe('button','ops-video-sound','Activer le son');sound.type='button';sound.addEventListener('click',()=>{media.muted=!media.muted;sound.textContent=media.muted?'Activer le son':'Couper le son';media.play?.().catch(()=>{});});tile.append(media,label,status,sound);$('#ops-media-'+state.id)?.append(tile);state.tiles.set(userId,tile);tile.__media=media;}
+  if(tile.__media.srcObject!==stream){tile.__media.srcObject=stream;tile.__media.play?.().catch(()=>{});}return tile;}
+ function destroyPeer(state,id){const pc=state.peers.get(Number(id));if(pc){pc.onicecandidate=null;try{pc.close();}catch(e){}state.peers.delete(Number(id));}state.streams.delete(Number(id));const tile=state.tiles.get(Number(id));if(tile)tile.remove();state.tiles.delete(Number(id));}
+ function makePeer(state,id){id=Number(id);if(state.peers.has(id))return state.peers.get(id);const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+  pc.__offerSent=false;pc.__candidates=[];const kinds=state.call.media_mode==='video'?['audio','video']:['audio'];
+  kinds.forEach(kind=>{try{pc.addTransceiver(kind,{direction:'recvonly'});}catch(e){}});
+  pc.onicecandidate=e=>{if(e.candidate)sendSignal(state,id,'candidate',e.candidate.toJSON()).catch(()=>{});};
+  pc.ontrack=e=>{let stream=state.streams.get(id);if(!stream){stream=e.streams?.[0]||new MediaStream();state.streams.set(id,stream);}if(e.streams?.[0])stream=e.streams[0];else if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);state.streams.set(id,stream);mkMediaTile(state,id,stream);};
+  pc.onconnectionstatechange=()=>{const e=state.tile.querySelector('[data-monitor-status]');if(e&&pc.connectionState==='failed')e.textContent='Flux indisponible — le réseau peut exiger un relais TURN.';};
+  state.peers.set(id,pc);return pc;}
+ async function sendSignal(state,to,type,payload){await api(callUrl(signalsBase,state.id),{method:'POST',body:JSON.stringify({type,recipient_id:Number(to),payload,tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}
+ async function processSignal(state,signal){const from=Number(signal.sender_id),pc=makePeer(state,from);if(signal.type==='offer'){
+   if(pc.signalingState!=='stable'&&pc.signalingState!=='have-remote-offer')return;
+   await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));pc.getTransceivers().forEach(t=>{try{t.direction='recvonly';}catch(e){}});for(const candidate of pc.__candidates.splice(0)){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(e){}}
+   const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await sendSignal(state,from,'answer',pc.localDescription.toJSON());
+  }else if(signal.type==='answer'&&pc.signalingState==='have-local-offer'){
+   await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));for(const candidate of pc.__candidates.splice(0)){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(e){}}
+  }else if(signal.type==='candidate'){if(pc.remoteDescription){try{await pc.addIceCandidate(new RTCIceCandidate(signal.payload));}catch(e){}}else pc.__candidates.push(signal.payload);}}
+ async function syncPeers(state,call){state.call=call;const joined=(call.participants||[]).filter(p=>p.status==='joined'&&Number(p.user_id)!==ownerId);const ids=new Set(joined.map(p=>Number(p.user_id)));
+  for(const id of Array.from(state.peers.keys()))if(!ids.has(id))destroyPeer(state,id);
+  for(const person of joined){const id=Number(person.user_id),pc=makePeer(state,id);if(ownerId<id&&!pc.__offerSent&&pc.signalingState==='stable'){
+    pc.__offerSent=true;try{const offer=await pc.createOffer();await pc.setLocalDescription(offer);await sendSignal(state,id,'offer',pc.localDescription.toJSON());}catch(e){pc.__offerSent=false;const status=state.tile.querySelector('[data-monitor-status]');if(status)status.textContent='Négociation du flux en cours ou indisponible.';}}
+  }
+  const names=joined.map(p=>`${p.display_name}${p.is_supervisor?' · supervision':''}`).join(' · ')||'En attente des participants';state.tile.querySelector('[data-monitor-roster]').textContent=names;}
+ async function pollState(state){if(state.busy||state.closed)return;state.busy=true;try{const url=callUrl(signalsBase,state.id);const u=new URL(url,location.origin);u.searchParams.set('after_id',String(state.after));const d=await api(u.pathname+u.search);if(d.call){await syncPeers(state,d.call);const status=state.tile.querySelector('[data-monitor-status]');if(status)status.textContent=d.call.status==='active'?'Flux en direct · réception uniquement':'Appel en attente du second participant';}
+   for(const sig of d.signals||[]){state.after=Math.max(state.after,Number(sig.id));await processSignal(state,sig);}state.after=Math.max(state.after,Number(d.next_id||0));
+   if(d.ended||d.call?.status==='ended'){stopMonitor(state,false);return;}
+  }catch(err){const status=state.tile.querySelector('[data-monitor-status]');if(status)status.textContent=err.message||'Flux indisponible';}finally{state.busy=false;}}
+ function stopMedia(state){if(state.timer)clearInterval(state.timer);state.unsubscribeLive?.();for(const id of Array.from(state.peers.keys()))destroyPeer(state,id);state.closed=true;}
+ async function stopMonitor(state,notify=true){if(!state||state.closed)return;stopMedia(state);monitored.delete(state.id);updateCounts();if(notify){try{await api(callUrl(leaveBase,state.id),{method:'POST',body:JSON.stringify({tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}catch(e){}}
+  state.tile.remove();renderList(lastCalls);}
+ async function addMonitor(callId,reason){if(monitored.has(callId)){const state=monitored.get(callId);state.tile.scrollIntoView({behavior:'smooth',block:'center'});state.tile.classList.add('is-focused');setTimeout(()=>state.tile?.classList.remove('is-focused'),1800);return;}
+  if(monitored.size>=3){setError('Trois fenêtres sont déjà ouvertes. Quitte une supervision avant d’en ajouter une autre pour préserver les ressources.');return;}
+  setError('');try{const response=await api(callUrl(joinBase,callId),{method:'POST',body:JSON.stringify({reason,tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});const call=response.call;if(!call)throw new Error('L’appel n’est plus disponible.');
+   const tile=safe('article','ops-monitor-tile');tile.dataset.callId=String(callId);const head=safe('header','ops-monitor-head');const title=safe('div','ops-monitor-title',`${call.media_mode==='video'?'▣ VIDÉO':'☎ AUDIO'} · ${call.context_type==='direct'?'Conversation individuelle':call.context_type==='community'?'Chat général':call.context_type==='workspace'?'Salon de travail':'Séance synchronisée'} #${callId}`);const exit=safe('button','button secondary small','Quitter la supervision');exit.type='button';head.append(title,exit);
+   const status=safe('div','ops-monitor-status','Connexion au flux…');status.dataset.monitorStatus='1';const roster=safe('div','ops-monitor-roster','');roster.dataset.monitorRoster='1';const media=safe('div','ops-monitor-media','');media.id='ops-media-'+callId;const foot=safe('footer','ops-monitor-foot','Supervision visible · réception seule · non enregistré');const focus=safe('button','button secondary small','Mettre au premier plan');focus.type='button';head.append(focus);tile.append(head,status,roster,media,foot);$('#ops-monitor-grid').querySelector('.ops-empty-board')?.remove();$('#ops-monitor-grid').append(tile);
+   const state={id:Number(callId),call,after:0,peers:new Map(),streams:new Map(),tiles:new Map(),tile,closed:false,busy:false,timer:null};monitored.set(state.id,state);updateCounts();
+   exit.addEventListener('click',()=>stopMonitor(state,true));focus.addEventListener('click',()=>{ $$('.ops-monitor-tile').forEach(t=>t.classList.toggle('is-focused',t===tile));tile.scrollIntoView({behavior:'smooth',block:'center'});});
+   state.timer=setInterval(()=>pollState(state),15000);state.unsubscribeLive=window.CampusLive?.subscribe(['calls','site'],()=>pollState(state));await pollState(state);window.vcToast?.('Supervision active. Les participants ont été notifiés.','success');
+  }catch(err){setError(err.message||'Impossible de rejoindre cet appel en supervision.');}}
+ function renderList(calls){lastCalls=calls;const box=$('#ops-calls-list');box.replaceChildren();if(!calls.length){box.append(safe('div','ops-empty','Aucun appel audio ou vidéo actuellement actif.'));return;}
+  calls.forEach(call=>{const card=safe('article','ops-call-card');const top=safe('div','ops-call-card-top');const title=safe('b','',`${call.media_mode==='video'?'▣ Vidéo':'☎ Audio'} · ${call.context_title||'Appel professionnel'}`);const badge=safe('span','ops-call-state '+(call.status==='active'?'is-active':'is-ringing'),call.status==='active'?'EN DIRECT':'SONNERIE');top.append(title,badge);const roster=safe('p','ops-call-roster',(call.participants||[]).map(p=>`${p.display_name}${p.is_supervisor?' · supervision':` · ${p.status==='joined'?'présent':p.status==='invited'?'invité':p.status==='postponed'?'plus tard':'parti'}`}`).join(' · '));const meta=safe('small','ops-call-meta',`Appel #${call.id} · ${fmt(call.duration_seconds||0)} · ${call.joined_count||0} participant(s) actif(s)`);const controls=safe('div','ops-call-card-controls');const reason=document.createElement('select');reason.className='ops-reason-select';[['quality','Contrôle qualité'],['safety','Vérification sécurité'],['reported','Suite à un signalement'],['support','Assistance technique']].forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;reason.append(o)});const btn=safe('button','button primary small',monitored.has(Number(call.id))?'Déjà dans la mosaïque':'Ajouter à la mosaïque');btn.type='button';btn.disabled=monitored.has(Number(call.id));btn.addEventListener('click',()=>addMonitor(Number(call.id),reason.value));controls.append(reason,btn);card.append(top,roster,meta,controls);box.append(card);});}
+ async function refreshCalls(){if(refreshBusy||document.hidden)return;refreshBusy=true;try{const d=await api(callsApi);renderList(d.calls||[]);$('#ops-active-count').textContent=String((d.calls||[]).length);$('#ops-participant-count').textContent=String((d.calls||[]).reduce((n,c)=>n+Number(c.joined_count||0),0));$('#ops-live-status').textContent='Flux actualisé';}catch(e){$('#ops-live-status').textContent='Flux indisponible';setError(e.message||'Impossible de charger les appels.');}finally{refreshBusy=false;}}
+ const actionLabels={login_success:'Connexion validée',login_failed:'Connexion refusée',user_registered:'Inscription créée',user_approved:'Compte approuvé',token_payment_requested:'Paiement demandé',token_payment_reviewed:'Paiement traité',live_call_created:'Appel lancé',live_call_ended:'Appel terminé',owner_call_supervision_started:'Supervision démarrée',owner_call_supervision_ended:'Supervision terminée',moderation_report_created:'Signalement reçu',direct_message_reported:'Message signalé',tutor_session_requested:'Séance de tutorat demandée',page_area_changed:'Navigation sur le campus'};
+ async function refreshFeed(){try{const d=await api(feedApi);$('#ops-feed-time').textContent='Mis à jour '+new Date(d.generated_at).toLocaleTimeString('fr-FR');const list=$('#ops-event-feed');list.replaceChildren();(d.events||[]).slice(0,12).forEach(ev=>{const row=safe('article','ops-event-row');row.append(safe('i','ops-event-dot',''),safe('span','ops-event-copy',`${actionLabels[ev.action]||ev.label||'Événement'} · ${ev.actor||'Bot Campus'} · ${ev.object||'activité'}`),safe('time','',new Date(ev.created_at).toLocaleTimeString('fr-FR')));list.append(row)});if(!list.children.length)list.append(safe('div','ops-empty','Aucun événement récent.'));}catch(e){}}
+ $('#ops-refresh').addEventListener('click',()=>refreshCalls());const liveOpsRefresh=()=>{refreshCalls();refreshFeed()};let opsRefreshDebounce=null;window.CampusLive?.subscribe(['calls','chat','tutoring','commerce','accounts','moderation','operations','site'],()=>{clearTimeout(opsRefreshDebounce);opsRefreshDebounce=setTimeout(liveOpsRefresh,100)});refreshCalls();refreshFeed();const refreshTimer=setInterval(()=>{refreshCalls();refreshFeed();},5000);
+ window.addEventListener('pagehide',()=>{clearInterval(refreshTimer);for(const state of monitored.values()){stopMedia(state);const url=callUrl(leaveBase,state.id);const body=JSON.stringify({_csrf:csrf,tab_session:tab});try{fetch(url,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Tab-Session':tab},body});}catch(e){}}});
+})();
+</script>
+{% endblock %}

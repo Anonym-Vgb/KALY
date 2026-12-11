@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Centre de commandement — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="owner-command">
+  <header class="owner-command-hero">
+    <div class="owner-command-copy">
+      <span class="owner-command-kicker"><i></i> OWNER CONTROL · ACCÈS PRIVILÉGIÉ</span>
+      <h1>Centre de <em>commandement</em></h1>
+      <p>Un poste unique pour piloter les opérations, traiter les urgences et ajuster les automatismes de Bot Campus.</p>
+      <div class="owner-command-meta"><span class="owner-live-pill"><i></i> SURVEILLANCE ACTIVE</span><span class="owner-db-pill"><i class="owner-db-dot"></i>{{ database_mode }}</span><span id="owner-command-updated">Synchronisation en cours…</span></div>
+    </div>
+    <div class="owner-command-hero-actions">
+      <a class="button primary" href="{{ url_for('owner_advanced_console') }}">Outils avancés <span>↗</span></a>
+      <a class="button secondary" href="{{ url_for('owner_bot_settings') }}">✦ Régler les bots</a>
+      <form method="post" action="{{ url_for('backup_database') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary" type="submit">⇩ Sauvegarder</button></form>
+    </div>
+  </header>
+
+  <section class="owner-command-stats" aria-label="Indicateurs principaux">
+    <article class="owner-metric owner-metric-live"><span class="owner-metric-label"><i></i> Présence actuelle</span><strong id="oc-online">{{ stats.online_users }}</strong><small>comptes actifs récemment</small></article>
+    <article class="owner-metric"><span class="owner-metric-label">Comptes approuvés</span><strong>{{ stats.users_approved }}</strong><small>sur {{ stats.users_total }} comptes</small></article>
+    <article class="owner-metric owner-metric-alert"><span class="owner-metric-label">Actions prioritaires</span><strong id="oc-pending">—</strong><small>en attente de décision</small></article>
+    <article class="owner-metric"><span class="owner-metric-label">Paiements à vérifier</span><strong>{{ stats.payments_pending }}</strong><small>aucun crédit automatique sans contrôle</small></article>
+    <article class="owner-metric"><span class="owner-metric-label">Médias à certifier</span><strong>{{ stats.media_pending }}</strong><small>chat et séances</small></article>
+    <article class="owner-metric"><span class="owner-metric-label">Appels actifs</span><strong id="oc-calls">{{ stats.active_calls }}</strong><small>audio / vidéo en cours</small></article>
+  </section>
+
+  <section class="owner-command-priority panel" id="owner-live-priorities">
+    <div class="owner-command-section-head"><div><span class="eyebrow">01 · ACTIONS À FAIRE</span><h2>Le prochain mouvement</h2><p>Les demandes à traiter remontent automatiquement. Ouvre une carte pour prendre une décision.</p></div><span class="owner-command-live-note"><i></i> Mise à jour · 5 s</span></div>
+    <div class="owner-command-action-grid" id="owner-command-actions"><div class="owner-command-placeholder">Chargement de la file prioritaire…</div></div>
+    <div class="owner-command-priority-foot"><span>Bot Campus réorganise la file selon les éléments en attente.</span><a href="{{ url_for('notifications_page') }}">Ouvrir les notifications →</a></div>
+  </section>
+
+  <section class="owner-command-section-block">
+    <div class="owner-command-section-head"><div><span class="eyebrow">02 · PILOTAGE PAR DOMAINE</span><h2>Tout le campus, rangé par fonction</h2><p>Chaque module garde ses contrôles métier, mais les points d’entrée sont regroupés ici.</p></div></div>
+    <div class="owner-command-modules">
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_governance') }}"><span class="owner-module-icon">⛨</span><span class="owner-module-text"><b>Gouvernance & sécurité</b><small>Bloquer un compte, geler un portefeuille, suspendre une transaction</small></span><span class="owner-module-arrow">↗</span></a><a class="owner-module-card owner-module-cyan" href="{{ url_for('owner_system_check') }}"><span class="owner-module-icon">⌁</span><span class="owner-module-text"><b>Diagnostic système</b><small>Contrôler les tables attendues par les sessions et la gestion commerciale</small></span><span class="owner-module-arrow">↗</span></a><a class="owner-module-card owner-module-blue" href="{{ url_for('owner_advanced_console') }}#inscriptions"><span class="owner-module-icon">♙</span><span class="owner-module-text"><b>Identités & permissions</b><small>Inscriptions, rôles, suspension, droits des administrateurs</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-green" href="{{ url_for('owner_commerce') }}"><span class="owner-module-icon">¤</span><span class="owner-module-text"><b>Finances & transactions</b><small>Paiements, preuves, accès aux cours, retraits et commissions</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-blue" href="{{ url_for('owner_operations') }}"><span class="owner-module-icon">▥</span><span class="owner-module-text"><b>Pilotage & rapports</b><small>Indicateurs, grand livre, exports contrôlés et santé du stockage</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_security') }}"><span class="owner-module-icon">⛨</span><span class="owner-module-text"><b>Sécurité du propriétaire</b><small>Double authentification TOTP, codes de secours et revalidation sensible</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-green" href="{{ url_for('owner_trusted_tutors') }}"><span class="owner-module-icon">✓</span><span class="owner-module-text"><b>Tuteurs de confiance</b><small>Accorder ou retirer l’exemption de revue manuelle des cours</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-amber" href="{{ url_for('owner_system_control') }}"><span class="owner-module-icon">⏻</span><span class="owner-module-text"><b>Commandes d’urgence</b><small>Mode maintenance et suspension contrôlée du commerce</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-violet" href="{{ url_for('owner_advanced_console') }}#soumissions"><span class="owner-module-icon">▤</span><span class="owner-module-text"><b>Gouvernance pédagogique</b><small>Cours soumis, tarifs, validations et accès aux formations</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-amber" href="{{ url_for('owner_media_review') }}"><span class="owner-module-icon">▣</span><span class="owner-module-text"><b>Confiance & médias</b><small>Aperçu, certification, refus et contrôle des dépôts</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_reports') }}"><span class="owner-module-icon">⚑</span><span class="owner-module-text"><b>Sécurité & signalements</b><small>Alertes communautaires, dossiers à examiner et sanctions</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-cyan" href="{{ url_for('workspaces_page') }}"><span class="owner-module-icon">▦</span><span class="owner-module-text"><b>Salons & appels</b><small>Espaces de travail et état général des appels en direct</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_live_surveillance') }}"><span class="owner-module-icon">◉</span><span class="owner-module-text"><b>Supervision appels en direct</b><small>Mosaïque audio/vidéo, motif de contrôle et présence supervisée visible</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-violet" href="{{ url_for('competitions') }}"><span class="owner-module-icon">♜</span><span class="owner-module-text"><b>Compétitions & duels</b><small>Formats, horaires, inscriptions, départs et résultats</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-blue" href="{{ url_for('announcements_page') }}"><span class="owner-module-icon">📣</span><span class="owner-module-text"><b>Communication officielle</b><small>Annonces, messages système et information du campus</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-green" href="{{ url_for('owner_commerce_tracking') }}"><span class="owner-module-icon">⇄</span><span class="owner-module-text"><b>Suivi des transactions</b><small>Élève ↔ tuteur, séances, tarifs et historique</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-amber" href="{{ url_for('owner_tutor_documents') }}"><span class="owner-module-icon">▤</span><span class="owner-module-text"><b>Dossiers tuteurs</b><small>Pièces privées, documents et décisions</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_complaints') }}"><span class="owner-module-icon">☷</span><span class="owner-module-text"><b>Réclamations</b><small>Incidents, suivi des réponses et arbitrage</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-red" href="{{ url_for('owner_reset_campus') }}"><span class="owner-module-icon">⚠</span><span class="owner-module-text"><b>Réinitialiser le campus</b><small>Effacer les données de test en conservant le compte propriétaire et les paramètres</small></span><span class="owner-module-arrow">↗</span></a>
+      <a class="owner-module-card owner-module-cyan" href="{{ url_for('bulk_tools') }}"><span class="owner-module-icon">☷</span><span class="owner-module-text"><b>Actions groupées</b><small>Traiter plusieurs comptes ou cours avec garde-fous</small></span><span class="owner-module-arrow">↗</span></a>
+    </div>
+  </section>
+
+  <section class="owner-command-lower-grid">
+    <article class="panel owner-command-bots">
+      <div class="owner-command-section-head"><div><span class="eyebrow">03 · AUTOMATISATIONS</span><h2>Bot Campus en mission</h2><p>Le bot repère, classe et notifie. Les décisions à risque restent sous ton contrôle.</p></div><span class="owner-bot-orb">✦</span></div>
+      <div class="owner-bot-status-list">
+        <div><span class="owner-bot-status-dot {{ 'is-on' if bot_status.notifications else 'is-off' }}"></span><span><b>Alertes du propriétaire</b><small>Signale les opérations qui attendent ton intervention.</small></span><strong>{{ 'ACTIF' if bot_status.notifications else 'PAUSE' }}</strong></div>
+        <div><span class="owner-bot-status-dot {{ 'is-on' if bot_status.priority_queue else 'is-off' }}"></span><span><b>Priorisation automatique</b><small>Ramène les demandes urgentes au premier plan.</small></span><strong>{{ 'ACTIF' if bot_status.priority_queue else 'PAUSE' }}</strong></div>
+        <div><span class="owner-bot-status-dot {{ 'is-on' if bot_status.suspicious_signals else 'is-off' }}"></span><span><b>Détection de signaux suspects</b><small>Signale les cas heuristiques sans sanction automatique.</small></span><strong>{{ 'ACTIF' if bot_status.suspicious_signals else 'PAUSE' }}</strong></div>
+        <div><span class="owner-bot-status-dot {{ 'is-on' if bot_status.auto_media_validation else 'is-off' }}"></span><span><b>Validation technique des médias</b><small>Ne remplace pas l’analyse du contenu par un humain.</small></span><strong>{{ 'ACTIF' if bot_status.auto_media_validation else 'PAUSE' }}</strong></div>
+        <div><span class="owner-bot-status-dot {{ 'is-on' if bot_status.chat_cleanup else 'is-off' }}"></span><span><b>Nettoyage des chats</b><small>Conserve comptes, cours et données système.</small></span><strong>{{ 'ACTIF' if bot_status.chat_cleanup else 'PAUSE' }}</strong></div>
+      </div>
+      <a class="button primary owner-command-full-button" href="{{ url_for('owner_bot_settings') }}">Configurer les règles du bot ↗</a>
+    </article>
+    <article class="panel owner-command-pulse">
+      <div class="owner-command-section-head"><div><span class="eyebrow">04 · RADAR DU CAMPUS</span><h2>Activité en cours</h2><p>Compteurs et zones d’activité agrégés — aucun contenu privé n’est affiché.</p></div></div>
+      <div class="owner-pulse-metrics"><div><span>En ligne</span><strong id="owner-pulse-online">{{ stats.online_users }}</strong></div><div><span>Appels</span><strong id="owner-pulse-calls">{{ stats.active_calls }}</strong></div><div><span>Alertes 24 h</span><strong>{{ stats.failed_logins }}</strong></div></div>
+      <div class="owner-zone-list" id="owner-zone-list"><span class="owner-command-placeholder">Cartographie des zones en cours…</span></div>
+      <div class="owner-pulse-foot"><i></i> Flux d’événements synchronisé toutes les 5 secondes</div>
+      <a class="button secondary owner-command-full-button" href="{{ url_for('admin_monitoring') }}">Ouvrir la supervision avancée ↗</a>
+    </article>
+  </section>
+
+  <section class="panel owner-command-stream">
+    <div class="owner-command-section-head"><div><span class="eyebrow">05 · JOURNAL EN DIRECT</span><h2>Ce qui vient de se passer</h2><p>Activité métier récente. Les détails des messages privés, les flux des appels, les mots de passe et les données sensibles ne sont jamais affichés dans ce panneau.</p></div><a class="button secondary" href="{{ url_for('owner_advanced_console') }}">Journal détaillé ↗</a></div>
+    <div id="owner-command-events" class="owner-command-event-list"><div class="owner-command-placeholder">Chargement du journal…</div></div>
+  </section>
+  <p class="owner-command-safety-note"><span>◆</span> Le propriétaire garde la décision finale. Les opérations sensibles restent journalisées ; les actions irréversibles doivent être confirmées dans leur module dédié.</p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(()=>{
+ const actionGrid=document.getElementById('owner-command-actions');
+ const eventRoot=document.getElementById('owner-command-events');
+ const fmt=n=>Number(n||0).toLocaleString('fr-FR');
+ const escText=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=String(text??'');return e;};
+ const actionIcon={users:'♙',access_requests:'＋',media_review:'▣',courses:'▤',tutors:'♧',groups:'◎',tokens:'◇',reports:'⚑',workspaces:'⌂',announcements:'📣',payments:'¤',cashouts:'⇄',commerce_sessions:'◷'};
+ let lastQueue='',queueFetchInFlight=false,feedFetchInFlight=false;
+ async function loadQueue(){
+  if(!actionGrid||queueFetchInFlight)return;queueFetchInFlight=true;
+  try{const r=await fetch({{ url_for('admin_action_queue')|tojson }},{cache:'no-store',headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('queue');const d=await r.json();const items=Array.isArray(d.actions)?d.actions:[];const total=Number(d.total)||0;
+   const pending=document.getElementById('oc-pending');if(pending)pending.textContent=fmt(total);
+   const sig=JSON.stringify(items);if(sig===lastQueue)return;lastQueue=sig;actionGrid.replaceChildren();
+   if(!items.length){const empty=escText('div','owner-command-empty','✓  Tout est à jour. Aucune action urgente ne nécessite de décision.');actionGrid.append(empty);return;}
+   const priority={payments:0,users:1,access_requests:2,media_review:3,courses:4,reports:5,tokens:6,tutors:7,cashouts:8};items.sort((a,b)=>(priority[a.key]??20)-(priority[b.key]??20)||Number(b.count)-Number(a.count));
+   items.slice(0,10).forEach(item=>{const a=document.createElement('a');a.className='owner-command-action';const dest=typeof item.url==='string'&&item.url.startsWith('/')&&!item.url.startsWith('//')?item.url:{{ url_for('owner_control_center')|tojson }};a.href=dest;const icon=escText('span','owner-command-action-icon',actionIcon[item.key]||'!');const copy=document.createElement('span');copy.className='owner-command-action-copy';copy.append(escText('b','',item.label||'Action à traiter'),escText('small','','Ouvrir et décider'));a.append(icon,copy,escText('strong','owner-command-action-count',fmt(item.count)));actionGrid.append(a);});
+  }catch(_){actionGrid.replaceChildren(escText('div','owner-command-placeholder','La file d’action est momentanément indisponible.'))}finally{queueFetchInFlight=false;}
+ }
+ const actionLabels={login_success:'Connexion réussie',login_failed:'Tentative de connexion refusée',user_registered:'Nouvelle inscription',user_approved:'Compte approuvé',user_rejected:'Inscription refusée',course_created:'Cours créé',course_submitted:'Cours soumis',course_approved:'Cours publié',course_rejected:'Cours refusé',course_access_request_created:'Demande d’accès au cours',course_access_request_reviewed:'Demande d’accès traitée',token_payment_requested:'Demande de paiement reçue',token_payment_proof_uploaded:'Justificatif transmis',token_payment_reviewed:'Paiement traité',shared_media_reviewed:'Certification de média',bot_media_technical_validation:'Contrôle média par Bot Campus',bot_settings_updated:'Paramètres du bot modifiés',chat_retention_cleanup:'Nettoyage automatique des chats',chat_retention_cleanup_manual:'Nettoyage manuel des chats',live_call_created:'Appel lancé',live_call_ended:'Appel terminé',direct_message_reported:'Message signalé',tutor_profile_submitted:'Profil tuteur soumis',page_area_changed:'Navigation sur le campus'};
+ function timeLabel(value){if(!value)return 'à l’instant';const date=new Date(value);if(Number.isNaN(date.getTime()))return value;return date.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC'})+' UTC';}
+ async function loadFeed(){
+   if(feedFetchInFlight)return;feedFetchInFlight=true;
+   try{const r=await fetch({{ url_for('owner_live_feed')|tojson }},{cache:'no-store',headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('feed');const d=await r.json();
+    for(const [id,val] of [['owner-pulse-online',d.online_users],['oc-online',d.online_users],['owner-pulse-calls',d.active_calls],['oc-calls',d.active_calls]]){const e=document.getElementById(id);if(e)e.textContent=fmt(val)}
+    const updated=document.getElementById('owner-command-updated');if(updated)updated.textContent='Dernière synchro : '+timeLabel(d.generated_at);
+    const zones=document.getElementById('owner-zone-list');if(zones){zones.replaceChildren();(d.zones||[]).forEach(z=>{const row=document.createElement('div');row.className='owner-zone-row';const label=escText('span','',z.label);const meter=document.createElement('span');meter.className='owner-zone-meter';const fill=document.createElement('i');fill.style.width=Math.min(100,Math.max(8,Number(z.count)*12))+'%';meter.append(fill);row.append(label,meter,escText('b','',fmt(z.count)));zones.append(row)});if(!zones.children.length)zones.append(escText('small','muted','Aucune zone active récente.'))}
+    if(eventRoot){eventRoot.replaceChildren();(d.events||[]).slice(0,8).forEach(item=>{const row=document.createElement('div');row.className='owner-command-event';const dot=document.createElement('i');dot.className='owner-command-event-dot';const body=document.createElement('span');body.className='owner-command-event-copy';body.append(escText('b','',actionLabels[item.action]||item.label||'Action enregistrée'),escText('small','',String(item.actor||'Bot Campus')+' · '+String(item.object||'activité')));row.append(dot,body,escText('time','',timeLabel(item.created_at)));eventRoot.append(row)});if(!eventRoot.children.length)eventRoot.append(escText('div','owner-command-placeholder','Aucune activité récente.'))}
+   }catch(_){const updated=document.getElementById('owner-command-updated');if(updated)updated.textContent='Flux momentanément indisponible';if(eventRoot)eventRoot.replaceChildren(escText('div','owner-command-placeholder','Impossible de charger le journal pour le moment.'))}finally{feedFetchInFlight=false;}
+ }
+ const liveOwnerRefresh=()=>{if(document.hidden)return;loadQueue();loadFeed()};let liveOwnerTimer=null;window.CampusLive?.subscribe('*',()=>{clearTimeout(liveOwnerTimer);liveOwnerTimer=setTimeout(liveOwnerRefresh,120)});loadQueue();loadFeed();setInterval(liveOwnerRefresh,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveOwnerRefresh()});
+})();
+</script>
+{% endblock %}
