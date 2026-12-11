@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "KALYTRON Learning",
+  "short_name": "KALYTRON",
+  "description": "Plateforme d’apprentissage KALYTRON Learning : apprendre, pratiquer et progresser.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#1c3b70",
+  "icons": [
+    {
+      "src": "/static/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
