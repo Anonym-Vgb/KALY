@@ -1,3 +1,15 @@
+# 2.2.5 — Confirmation e-mail obligatoire et récupération de compte
+
+- Confirmation e-mail imposée par défaut lors de l’authentification Supabase, contrôlée sur `email_confirmed_at` / `confirmed_at` avant toute connexion.
+- Ajout des pages Mot de passe oublié, Renvoyer la confirmation, Réinitialiser le mot de passe et Sécurité du compte.
+- Récupération par lien Supabase avec redirection vers `/reset-password` et mise à jour du mot de passe via l’endpoint Auth `PUT /user` avec un jeton temporaire ; le jeton reste côté navigateur puis est transmis par HTTPS, et n’est jamais journalisé.
+- Ajout d’un changement de mot de passe depuis le compte avec vérification du mot de passe actuel, plus prise en charge des anciens comptes locaux.
+- Ajout du paramètre `SUPABASE_REQUIRE_EMAIL_CONFIRMATION=true` dans Render et `.env.example`.
+- Le message de limitation e-mail de Supabase conserve une consigne de configuration SMTP personnalisée ; aucun secret SMTP n’est stocké dans le dépôt.
+- Configuration externe requise : activer Confirm Email / `mailer_autoconfirm=false`, configurer SMTP personnalisé et autoriser `/login` + `/reset-password` dans Supabase URL Configuration.
+
+# 2.2.4 — TURN gratuit Metered Open Relay
+
 # 2.2.0 — Tutorat live collaboratif et connexion multi-appareils
 
 - Ajout du partage d’écran WebRTC dans les séances de tutorat vidéo (bouton réservé au formateur, aux administrateurs et au propriétaire).

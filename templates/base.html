@@ -55,6 +55,7 @@
     <button type="button" class="header-back-button" data-global-back title="Revenir à la page précédente" aria-label="Retour à la page précédente">← <span>Retour</span></button>
     <span class="campus-live-indicator is-reconnecting" id="campus-live-status" role="status" aria-live="polite" title="Mises à jour du campus en direct"><i class="live-dot"></i><span class="live-label">Connexion live…</span></span>
     <a class="header-guide-link" href="{{ url_for('onboarding_guide') }}" title="Consulter le guide de démarrage">Guide</a>
+    <a class="header-guide-link" href="{{ url_for('account_security') }}" title="Gérer le mot de passe et la sécurité du compte">Sécurité</a>
     <a class="header-notifications" href="{{ url_for('notifications_page') }}" aria-label="Notifications" title="Notifications">♧<span class="nav-count" id="header-notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
     <form class="header-logout-form" method="post" action="{{ url_for('logout') }}" aria-label="Déconnexion du compte de gestion">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">

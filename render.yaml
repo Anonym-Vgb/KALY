@@ -21,6 +21,8 @@ services:
         sync: false
       - key: SUPABASE_REDIRECT_URL
         sync: false
+      - key: SUPABASE_REQUIRE_EMAIL_CONFIRMATION
+        value: 'true'
       - key: APP_ORIGIN
         sync: false
       - key: VAGABOND_CRON_SECRET

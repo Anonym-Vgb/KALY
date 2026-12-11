@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Renvoyer la confirmation — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="auth-layout"><div class="auth-aside"><span class="eyebrow">KALYTRON LEARNING · VÉRIFICATION E-MAIL</span><h1>Confirme ton adresse.</h1><p>Une adresse vérifiée protège ton compte et permet de recevoir les notifications essentielles de sécurité.</p><ul class="check-list"><li>Utilise la même adresse que lors de l’inscription</li><li>Vérifie aussi les courriers indésirables</li><li>Un délai de renvoi s’applique pour éviter les abus</li></ul></div>
+<section class="panel auth-panel"><h2>Renvoyer l’e-mail</h2><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label>Adresse e-mail<input type="email" name="email" required maxlength="254" autocomplete="email"></label><button class="button primary full" type="submit">Renvoyer le lien de confirmation</button></form><p class="auth-switch"><a href="{{ url_for('login') }}">Retour à la connexion</a> · <a href="{{ url_for('register') }}">Créer une demande</a></p></section></section>
+{% endblock %}

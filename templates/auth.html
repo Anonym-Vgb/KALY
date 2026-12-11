@@ -19,11 +19,11 @@
       {% if mode=='register' %}
       <label>Type de compte demandé<select name="requested_role"><option value="learner">Étudiant</option><option value="teacher">Tuteur / enseignant</option></select></label>
       {% if owner_available %}<div class="owner-claim-card"><label class="checkbox-label"><input id="claim-owner-toggle" type="checkbox" name="claim_owner" value="1"><span><strong>Créer le compte propriétaire du campus</strong><small>Cette option est disponible uniquement si aucun propriétaire n’est encore désigné.</small></span></label><label id="owner-pin-wrap" hidden>Code propriétaire<input name="owner_pin" type="password" autocomplete="off" maxlength="128" placeholder="Saisir le code remis par le responsable"><small>Ce code vérifie que la création du compte est autorisée.</small></label>{% if not owner_pin_configured %}<p class="fineprint">La création de ce compte n’est pas encore disponible.</p>{% endif %}</div>{% endif %}
-      <p class="fineprint">Les demandes Étudiant et Tuteur restent soumises à validation. {% if supabase_auth_enabled %}L’identité et le mot de passe sont vérifiés par Supabase Auth ; confirme ton e-mail si le projet l’exige.{% else %}En local, l’authentification historique reste active jusqu’à la configuration de Supabase.{% endif %}</p>
+      <p class="fineprint">Les demandes Étudiant et Tuteur restent soumises à validation. {% if supabase_auth_enabled %}La confirmation de l’adresse e-mail est obligatoire avant toute connexion. Après confirmation, ta demande Étudiant/Tuteur attend aussi la validation du campus.{% else %}En local, l’authentification historique reste active jusqu’à la configuration de Supabase.{% endif %}</p>
       {% endif %}
       <button class="button primary full">{{ 'Créer mon compte' if mode=='register' else 'Se connecter' }}</button>
     </form>
-    <p class="auth-switch">{% if mode=='register' %}Déjà inscrit ? <a href="{{ url_for('login') }}">Connexion</a>{% else %}Pas encore de compte ? <a href="{{ url_for('register') }}">Inscription</a>{% endif %}</p><p class="auth-switch"><a href="{{ url_for('track_registration') }}">Suivre l’état de ma demande d’inscription</a></p>
+    <p class="auth-switch">{% if mode=='register' %}Déjà inscrit ? <a href="{{ url_for('login') }}">Connexion</a>{% else %}Pas encore de compte ? <a href="{{ url_for('register') }}">Inscription</a>{% endif %}</p>{% if mode=='login' and supabase_auth_enabled %}<p class="auth-switch"><a href="{{ url_for('forgot_password') }}">Mot de passe oublié ?</a> · <a href="{{ url_for('resend_confirmation') }}">Renvoyer la confirmation e-mail</a></p>{% elif mode=='register' and supabase_auth_enabled %}<p class="auth-switch"><a href="{{ url_for('resend_confirmation') }}">Renvoyer un e-mail de confirmation</a></p>{% endif %}<p class="auth-switch"><a href="{{ url_for('track_registration') }}">Suivre l’état de ma demande d’inscription</a></p>
   </section>
 </div>
 {% endblock %}
@@ -32,6 +32,14 @@
 (()=>{
  const claim=document.getElementById('claim-owner-toggle'),wrap=document.getElementById('owner-pin-wrap'),role=document.querySelector('[name="requested_role"]');
  function sync(){if(wrap)wrap.hidden=!claim?.checked;if(role&&claim?.checked)role.value='learner';if(role)role.disabled=!!claim?.checked;}claim?.addEventListener('change',sync);sync();
+ const params=new URLSearchParams((location.hash||'').replace(/^#/,''));
+ if(['signup','email'].includes(params.get('type')) && !params.get('error')){
+   const note=document.createElement('div');note.className='flash success';note.textContent='Adresse e-mail confirmée. Tu peux maintenant te connecter ; l’accès pédagogique reste soumis à validation du campus.';
+   document.querySelector('.auth-panel')?.prepend(note);history.replaceState(null,'',location.pathname+location.search);
+ } else if(params.get('error')){
+   const note=document.createElement('div');note.className='flash danger';note.textContent=params.get('error_description')||'Le lien de confirmation est invalide ou expiré. Demande un nouvel e-mail.';
+   document.querySelector('.auth-panel')?.prepend(note);history.replaceState(null,'',location.pathname+location.search);
+ }
 })();
 </script>
 {% endblock %}

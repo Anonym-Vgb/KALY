@@ -183,27 +183,43 @@ def supabase_auth_partially_configured():
     return bool(SUPABASE_URL) != bool(SUPABASE_ANON_KEY)
 
 
-def _supabase_auth_request(endpoint, payload):
-    """Call Supabase Auth REST with the publishable/anon key; never log credentials."""
+def _supabase_redirect_target(path):
+    """Build an allow-listed application redirect for Supabase email actions."""
+    origin = (os.environ.get('SUPABASE_REDIRECT_URL', '').strip()
+              or os.environ.get('APP_ORIGIN', '').strip()
+              or request.url_root.rstrip('/'))
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {'https', 'http'} or not parsed.netloc:
+        return ''
+    if parsed.scheme != 'https' and parsed.hostname not in {'localhost', '127.0.0.1'}:
+        return ''
+    target_path = path if str(path).startswith('/') else '/' + str(path)
+    return urlunsplit((parsed.scheme, parsed.netloc, target_path, '', ''))
+
+
+def _supabase_auth_request(endpoint, payload, method='POST', access_token=None, redirect_path=None):
+    """Call Supabase Auth REST with the publishable key; never log credentials/tokens."""
     if not supabase_auth_configured():
         raise RuntimeError('Supabase Auth n’est pas configuré sur le serveur.')
+    flow = endpoint.split('?', 1)[0].strip('/').casefold()
     url = SUPABASE_URL + '/auth/v1/' + endpoint.lstrip('/')
-    redirect_to = os.environ.get('SUPABASE_REDIRECT_URL', '').strip() or os.environ.get('APP_ORIGIN', '').strip()
-    if endpoint.split('?', 1)[0] == 'signup' and redirect_to:
-        from urllib.parse import quote
-        parsed_redirect = urlsplit(redirect_to)
-        if parsed_redirect.scheme in {'https', 'http'} and parsed_redirect.netloc:
-            redirect_path = parsed_redirect.path.rstrip('/')
-            if not redirect_path.endswith('/login'):
-                redirect_path = (redirect_path + '/login') if redirect_path else '/login'
-            redirect_target = urlunsplit((parsed_redirect.scheme, parsed_redirect.netloc, redirect_path, '', ''))
+    # Supabase sends confirmation, recovery and resend links to these app-owned pages.
+    if redirect_path is None:
+        redirect_path = {'signup': '/login', 'resend': '/login', 'recover': '/reset-password'}.get(flow)
+    if redirect_path:
+        redirect_target = _supabase_redirect_target(redirect_path)
+        if redirect_target:
+            from urllib.parse import quote
             url += ('&' if '?' in url else '?') + 'redirect_to=' + quote(redirect_target, safe='')
     body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
-    req = Request(url, data=body, headers={
+    headers = {
         'apikey': SUPABASE_ANON_KEY,
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-    }, method='POST')
+    }
+    if access_token:
+        headers['Authorization'] = 'Bearer ' + str(access_token)
+    req = Request(url, data=body, headers=headers, method=method.upper())
     try:
         with urlopen(req, timeout=12) as response:
             raw = response.read(1024 * 1024)
@@ -223,7 +239,7 @@ def _supabase_auth_request(endpoint, payload):
         if code == 'email_provider_disabled' or 'email provider is disabled' in lowered:
             raise ValueError('Le fournisseur E-mail/Mot de passe est désactivé dans Supabase. Active-le dans Authentication → Sign In / Providers → Email.') from None
         if code in {'redirect_url_not_allowed', 'bad_oauth_callback', 'validation_failed'} and ('redirect' in lowered or 'url' in lowered):
-            raise ValueError('Supabase refuse l’URL de confirmation. Ajoute https://kaly-s4rs.onrender.com/login dans Authentication → URL Configuration → Redirect URLs, puis configure SUPABASE_REDIRECT_URL avec https://kaly-s4rs.onrender.com dans Render.') from None
+            raise ValueError('Supabase refuse une redirection. Ajoute https://kaly-s4rs.onrender.com/login et https://kaly-s4rs.onrender.com/reset-password dans Authentication → URL Configuration → Redirect URLs, puis configure SUPABASE_REDIRECT_URL avec https://kaly-s4rs.onrender.com (origine seule) dans Render.') from None
         if code in {'email_address_invalid', 'email_invalid'} or 'invalid email' in lowered:
             raise ValueError('Supabase considère cette adresse e-mail comme invalide. Vérifie son orthographe et son domaine.') from None
         if code in {'over_email_send_rate_limit', 'email_rate_limit_exceeded'} or 'rate limit' in lowered or 'too many emails' in lowered:
@@ -267,13 +283,20 @@ def _supabase_signup(email, password, username, display_name):
     return user_id, returned_email
 
 
-def _supabase_password_login(email, password):
+def _supabase_password_login(email, password, include_session=False):
     result = _supabase_auth_request('token?grant_type=password', {'email': email, 'password': password})
     user = result.get('user') or {}
     user_id = str(user.get('id') or '').strip()
     if not result.get('access_token') or not user_id:
         raise ValueError('La connexion Supabase n’a pas pu être confirmée.')
-    return user_id
+    # Enforce the email-verification policy in the application even if the
+    # dashboard setting is accidentally switched off. Supabase remains the
+    # source of truth for the verification timestamp.
+    email_confirmed = bool(user.get('email_confirmed_at') or user.get('confirmed_at'))
+    require_confirmation = os.environ.get('SUPABASE_REQUIRE_EMAIL_CONFIRMATION', 'true').strip().casefold() not in {'0', 'false', 'no', 'off'}
+    if require_confirmation and not email_confirmed:
+        raise ValueError('Ton adresse e-mail n’est pas encore confirmée. Ouvre le message de confirmation ou demande un nouvel e-mail depuis « Renvoyer la confirmation ».')
+    return result if include_session else user_id
 
 
 def verify_account_password(account, password):
@@ -289,7 +312,10 @@ def verify_account_password(account, password):
             return False
         try:
             return secrets.compare_digest(_supabase_password_login(email, password), supabase_id)
-        except (ValueError, RuntimeError):
+        except (ValueError, RuntimeError) as exc:
+            # Keep the normal boolean contract, but let the login form show the
+            # actionable confirmation / provider error instead of a false password error.
+            g.supabase_auth_error = str(exc)
             return False
     stored_hash = str(account['password_hash'] or '')
     if not stored_hash or stored_hash == '!supabase-auth-managed!':
@@ -1838,6 +1864,7 @@ def load_user_and_check_csrf():
 def enforce_owner_mfa_and_maintenance():
     endpoint = request.endpoint or ''
     public_endpoints = {'static', 'health', 'login', 'logout', 'register', 'track_registration',
+                        'forgot_password', 'resend_confirmation', 'reset_password_page', 'supabase_password_update',
                         'owner_mfa_verify', 'owner_mfa_reverify', 'maintenance_page', 'csrf_token_api'}
     if request.path.startswith('/static/') or endpoint in public_endpoints or endpoint == 'internal_maintenance':
         return None
@@ -3143,9 +3170,9 @@ def register():
                             activate_login_session(uid); log_action('login','user',uid,'Connexion initiale du propriétaire; session indépendante par appareil'); get_db().commit()
                             flash('Ton compte propriétaire est prêt. Protège soigneusement tes identifiants.', 'success')
                             return redirect(url_for('dashboard'))
-                        flash('Compte propriétaire créé. Confirme ton adresse e-mail Supabase, puis connecte-toi.', 'success')
+                        flash('Compte propriétaire créé. La confirmation de l’adresse e-mail est obligatoire : ouvre le message reçu avant de te connecter. Tu peux demander un nouvel envoi si nécessaire.', 'success')
                         return redirect(url_for('login'))
-                    flash('Ta demande a été enregistrée. Elle doit être validée avant que tu puisses accéder au campus. Consulte ton e-mail pour confirmer ton adresse si Supabase le demande.', 'success')
+                    flash('Ta demande a été enregistrée. La confirmation de ton adresse e-mail est obligatoire, puis le propriétaire devra valider ton accès au campus. Consulte ta boîte de réception ou demande un nouvel e-mail de confirmation.', 'success')
                     return redirect(url_for('track_registration', username=username))
             except sqlite3.IntegrityError:
                 c.rollback(); flash('Cet identifiant ou cette adresse e-mail est déjà utilisé. Choisis une autre valeur.', 'danger')
@@ -3216,10 +3243,12 @@ def login():
             response.headers['Cache-Control']='no-store'
             return response
         user=c.execute("SELECT * FROM users WHERE username=? OR LOWER(email)=LOWER(?) ORDER BY CASE WHEN username=? THEN 0 ELSE 1 END LIMIT 1",(username,username,username)).fetchone()
-        if not user or not verify_account_password(user,password):
+        authenticated = bool(user and verify_account_password(user,password))
+        if not authenticated:
             log_action('login_failed','user',user['id'] if user else None,'Échec de connexion; validation des identifiants refusée')
             _record_login_failure(c,attempt_key)
-            flash('Identifiant, adresse e-mail ou mot de passe incorrect. Pour un compte KALYTRON lié à Supabase, vérifie aussi ton adresse e-mail.', 'danger')
+            auth_error = getattr(g, 'supabase_auth_error', '')
+            flash(auth_error or 'Identifiant, adresse e-mail ou mot de passe incorrect.', 'danger')
         elif user['status']=='suspended':
             _clear_login_failures(c,attempt_key)
             flash('Ce compte est suspendu. Contacte le propriétaire.', 'danger')
@@ -3297,6 +3326,107 @@ def track_registration():
         # A landing-page link can prefill the identifier, but GET never reveals application status.
         pass
     return render_template('registration_tracking.html', application=application, prefill_username=identifier, supabase_auth_enabled=supabase_auth_configured())
+
+@app.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    if not supabase_auth_configured():
+        flash('La récupération de mot de passe nécessite la configuration de Supabase Auth.', 'warning')
+        return redirect(url_for('login'))
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().casefold()
+        if not _valid_email(email):
+            flash('Saisis une adresse e-mail valide.', 'danger')
+            return render_template('forgot_password.html')
+        try:
+            _supabase_auth_request('recover', {'email': email}, redirect_path='/reset-password')
+            # Same response whether the email exists or not, to avoid account enumeration.
+            flash('Si cette adresse correspond à un compte, un message de récupération vient d’être demandé. Vérifie ta boîte de réception et tes courriers indésirables.', 'success')
+            return redirect(url_for('login'))
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), 'danger')
+    return render_template('forgot_password.html')
+
+
+@app.route('/resend-confirmation', methods=['GET', 'POST'])
+def resend_confirmation():
+    if not supabase_auth_configured():
+        flash('La confirmation e-mail nécessite la configuration de Supabase Auth.', 'warning')
+        return redirect(url_for('register'))
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().casefold()
+        if not _valid_email(email):
+            flash('Saisis une adresse e-mail valide.', 'danger')
+            return render_template('resend_confirmation.html')
+        try:
+            _supabase_auth_request('resend', {'type': 'signup', 'email': email}, redirect_path='/login')
+            flash('Si cette adresse correspond à un compte non confirmé, un nouveau message vient d’être demandé. Vérifie ta boîte de réception et tes courriers indésirables.', 'success')
+            return redirect(url_for('login'))
+        except (ValueError, RuntimeError) as exc:
+            flash(str(exc), 'danger')
+    return render_template('resend_confirmation.html')
+
+
+@app.route('/reset-password', methods=['GET'])
+def reset_password_page():
+    if not supabase_auth_configured():
+        flash('La récupération de mot de passe nécessite la configuration de Supabase Auth.', 'warning')
+        return redirect(url_for('login'))
+    return render_template('reset_password.html')
+
+
+@app.route('/auth/password/update', methods=['POST'])
+def supabase_password_update():
+    if not supabase_auth_configured():
+        return jsonify({'ok': False, 'error': 'Supabase Auth n’est pas configuré.'}), 503
+    data = request.get_json(silent=True) or {}
+    access_token = str(data.get('access_token') or '').strip()
+    password = str(data.get('password') or '')
+    if len(access_token) < 40 or len(access_token) > 8192:
+        return jsonify({'ok': False, 'error': 'Le lien de récupération est invalide ou incomplet. Demande un nouveau message.'}), 400
+    if len(password) < 10 or len(password) > 128:
+        return jsonify({'ok': False, 'error': 'Le nouveau mot de passe doit contenir entre 10 et 128 caractères.'}), 400
+    try:
+        result = _supabase_auth_request('user', {'password': password}, method='PUT', access_token=access_token)
+        user = result.get('user') or result
+        if not user.get('id'):
+            return jsonify({'ok': False, 'error': 'Supabase n’a pas confirmé la modification du mot de passe.'}), 502
+        return jsonify({'ok': True, 'message': 'Mot de passe modifié. Tu peux maintenant te connecter.'})
+    except (ValueError, RuntimeError) as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 400
+
+
+@app.route('/account/security', methods=['GET', 'POST'])
+@login_required
+def account_security():
+    account = get_db().execute('SELECT id,email,password_hash,supabase_user_id FROM users WHERE id=?', (int(g.user['id']),)).fetchone()
+    if request.method == 'POST':
+        current_password = request.form.get('current_password', '')
+        new_password = request.form.get('new_password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        if len(new_password) < 10 or len(new_password) > 128:
+            flash('Le nouveau mot de passe doit contenir entre 10 et 128 caractères.', 'danger')
+        elif new_password != confirm_password:
+            flash('Les deux nouveaux mots de passe ne correspondent pas.', 'danger')
+        elif account['supabase_user_id']:
+            try:
+                auth_result = _supabase_password_login(str(account['email'] or ''), current_password, include_session=True)
+                auth_user = auth_result.get('user') or {}
+                if not secrets.compare_digest(str(auth_user.get('id') or ''), str(account['supabase_user_id'])):
+                    raise ValueError('Le compte Supabase ne correspond pas au profil KALYTRON connecté.')
+                _supabase_auth_request('user', {'password': new_password}, method='PUT', access_token=auth_result['access_token'])
+                flash('Ton mot de passe Supabase a été modifié avec succès.', 'success')
+            except (ValueError, RuntimeError) as exc:
+                flash(str(exc), 'danger')
+        else:
+            stored_hash = str(account['password_hash'] or '')
+            if not stored_hash or not check_password_hash(stored_hash, current_password):
+                flash('Ton mot de passe actuel est incorrect.', 'danger')
+            else:
+                get_db().execute('UPDATE users SET password_hash=? WHERE id=?', (generate_password_hash(new_password), int(g.user['id'])))
+                get_db().commit()
+                flash('Ton mot de passe a été modifié avec succès.', 'success')
+    return render_template('account_security.html', account=account)
+
 
 @app.route('/account-status')
 def account_status():

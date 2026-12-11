@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.3.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.5.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -73,3 +73,10 @@ Le minuteur d’inactivité est désormais planifié en tranches compatibles ave
 Les erreurs d'inscription Supabase sont affichées avec leur cause exploitable (inscriptions désactivées, fournisseur e-mail désactivé, URL de redirection non autorisée, limite d'envoi d'e-mail, mot de passe faible, etc.). Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`. Pour les confirmations, `SUPABASE_REDIRECT_URL` doit contenir uniquement l'origine publique du site ; l'application construit `/login`. Cette URL doit aussi figurer dans Authentication → URL Configuration → Redirect URLs. Dans Supabase, activer « Allow new users to sign up » et le fournisseur Email si l'inscription par e-mail est souhaitée.
 
 Les appels WebRTC peuvent utiliser le relais gratuit Metered Open Relay (quota annoncé de 20 Go TURN par mois) si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans configuration TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Consulter le tableau de bord Metered pour suivre le quota gratuit.
+
+
+## Authentification e-mail — version 2.2.5
+
+La confirmation de l’adresse e-mail est obligatoire par défaut (`SUPABASE_REQUIRE_EMAIL_CONFIRMATION=true`) et vérifiée au moment de chaque connexion avec le champ de confirmation renvoyé par Supabase Auth. Les écrans `Mot de passe oublié`, `Renvoyer la confirmation e-mail`, `Réinitialiser mon mot de passe` et `Sécurité du compte` sont ajoutés. Les liens de récupération redirigent vers `/reset-password`; les mots de passe sont mis à jour directement dans Supabase Auth avec le jeton temporaire, sans les stocker dans KALYTRON.
+
+Pour que les e-mails soient livrés à tous les utilisateurs, un SMTP personnalisé doit être configuré dans Supabase. Le guide `docs/deploiement/AUTH_EMAIL_SMTP_RECOVERY_2_2_5.md` décrit les paramètres Resend gratuits, les URL de redirection, les modèles de confirmation/récupération et les notifications de sécurité.
