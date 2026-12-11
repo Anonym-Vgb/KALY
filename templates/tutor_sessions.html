@@ -197,9 +197,8 @@
   document.querySelectorAll('[data-session-presence]').forEach(el=>{
     const url=el.dataset.presenceUrl;
     const csrf=document.querySelector('meta[name="csrf-token"]')?.content||'';
-    const tabToken={{ session.get('auth_tab_session','')|tojson }};
     async function ping(){
-      try{await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Tab-Session':tabToken},body:JSON.stringify({_csrf:csrf,tab_session:tabToken,page:location.pathname,visible:document.visibilityState==='visible'&&document.hasFocus()&&location.pathname.startsWith('/tutor-sessions')}) ,cache:'no-store'});}catch(e){}
+      try{await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify({_csrf:csrf,page:location.pathname,visible:document.visibilityState==='visible'&&document.hasFocus()&&location.pathname.startsWith('/tutor-sessions')}) ,cache:'no-store'});}catch(e){}
     }
     ping(); setInterval(ping,15000); document.addEventListener('visibilitychange',ping); window.addEventListener('focus',ping); window.addEventListener('blur',ping);
   });

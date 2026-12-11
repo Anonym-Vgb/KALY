@@ -41,38 +41,6 @@
     .toast-announcement{border-left:4px solid #7c3aed}.toast-bot{border-left:4px solid #00c2a8}.toast-owner{border-left:4px solid #f59e0b}.toast-user{border-left:4px solid #3789e8}.toast-session{border-left:4px solid #dc7b28}
     @media(prefers-reduced-motion:reduce){.drag-sort-list li,.announcement-popup,.toast-item{animation:none!important;transition:none!important}}
   </style>
-  {% if current_user and current_user.status=='approved' %}
-  <style>html.cn-tab-check body{visibility:hidden!important}</style>
-  <script>
-  document.documentElement.classList.add('cn-tab-check');
-  (async function(){
-    const expected={{ session.get('auth_tab_session','')|tojson }};
-    const loginBase={{ url_for('login',tab_required='1')|tojson }};
-    const login=loginBase+'&next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
-    try{
-      if(!expected || sessionStorage.getItem('cn-tab-session')!==expected){window.location.replace(login);return;}
-      // sessionStorage may be cloned when a browser duplicates a tab. Use a per-document
-      // challenge to detect another live tab holding the same login marker.
-      if('BroadcastChannel' in window){
-        const channel=new BroadcastChannel('campus-numerique-auth-tab');
-        const instance=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+String(Math.random());
-        let occupied=false;
-        channel.onmessage=function(event){
-          const message=event.data||{};
-          if(message.type==='probe'&&message.token===expected&&message.instance!==instance){
-            channel.postMessage({type:'occupied',token:expected,instance:instance,target:message.instance});
-          }else if(message.type==='occupied'&&message.token===expected&&message.target===instance){occupied=true;}
-        };
-        window.__cnAuthTabChannel=channel;
-        channel.postMessage({type:'probe',token:expected,instance:instance});
-        await new Promise(resolve=>setTimeout(resolve,180));
-        if(occupied){channel.close();delete window.__cnAuthTabChannel;window.location.replace(login);return;}
-      }
-      document.documentElement.classList.remove('cn-tab-check');
-    }catch(_){window.location.replace(login);}
-  })();
-  </script>
-  {% endif %}
 </head>
 <body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %} owner-hacker-theme{% endif %}">
 <a class="skip-link" href="#main-content">Aller au contenu principal</a>
@@ -306,48 +274,25 @@
 (function(){
  const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');
  {% if current_user and current_user.status=='approved' %}
- const activeTabToken={{ session.get('auth_tab_session','')|tojson }};
- const tabLoginUrl={{ url_for('login',tab_required='1')|tojson }};
+ const loginUrl={{ url_for('login')|tojson }};
  const baseFetch=window.fetch.bind(window);
  window.__campusMutationPendingCount=0;window.__campusLastMutationAt=0;
  window.fetch=function(input,init){
    const opts=Object.assign({},init||{});
    let target='',method=String(opts.method||(input instanceof Request?input.method:'GET')).toUpperCase();try{target=new URL(input instanceof Request?input.url:input,window.location.href).origin;}catch(_){}
    const mutating=target===window.location.origin&&['POST','PUT','PATCH','DELETE'].includes(method);
-   if(target===window.location.origin){const headers=new Headers(opts.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Tab-Session',activeTabToken);opts.headers=headers;}
    if(mutating){window.__campusMutationPendingCount++;window.__campusLastMutationAt=Date.now();}
    return baseFetch(input,opts).then(response=>{
-     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)window.location.replace(tabLoginUrl);}).catch(()=>{});}
+     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)window.location.replace(loginUrl);}).catch(()=>{});}
      return response;
    }).finally(()=>{if(mutating){window.__campusMutationPendingCount=Math.max(0,window.__campusMutationPendingCount-1);window.__campusLastMutationAt=Date.now();}});
  };
- function attachTabToken(anchor){
-   if(!anchor||!anchor.href||anchor.getAttribute('href')?.startsWith('#')||!activeTabToken)return;
-   if(anchor.hasAttribute('download')||(anchor.target&&anchor.target.toLowerCase()!=='_self'))return;
-   if((anchor.rel||'').split(/\s+/).includes('external'))return;
-   try{const u=new URL(anchor.href,window.location.href);if(u.origin!==window.location.origin||u.pathname.startsWith('/static/'))return;u.searchParams.set('tab_session',activeTabToken);anchor.href=u.pathname+u.search+u.hash;}catch(_){}
- }
- // Bind only ordinary same-tab clicks. Do not attach the current tab marker to
- // Ctrl/Cmd-click, middle-click, context-menu links, downloads or target=_blank.
- // A newly opened tab must authenticate independently instead of inheriting the marker.
- document.addEventListener('click',event=>{
-   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-   const anchor=event.target.closest&&event.target.closest('a[href]');
-   if(anchor)attachTabToken(anchor);
- },true);
- document.addEventListener('submit',event=>{
-   const form=event.target;if(!(form instanceof HTMLFormElement)||!activeTabToken)return;
-   if(form.target&&form.target.toLowerCase()!=='_self')return;
-   try{const action=new URL(form.action||window.location.href,window.location.href);if(action.origin!==window.location.origin)return;}catch(_){return;}
-   const isGet=String(form.method||'get').toLowerCase()==='get';const name=isGet?'tab_session':'_tab_session';
-   let field=form.querySelector('input[name="'+name+'"]');if(!field){field=document.createElement('input');field.type='hidden';field.name=name;form.append(field);}field.value=activeTabToken;
- },true);
  navigator.serviceWorker?.addEventListener('message',event=>{
    const message=event.data;if(!message||message.type!=='campus-navigate'||typeof message.url!=='string')return;
-   try{const u=new URL(message.url,window.location.origin);if(u.origin!==window.location.origin)return;u.searchParams.set('tab_session',activeTabToken);window.location.assign(u.pathname+u.search+u.hash);}catch(_){}
+   try{const u=new URL(message.url,window.location.origin);if(u.origin!==window.location.origin)return;window.location.assign(u.pathname+u.search+u.hash);}catch(_){}
  });
  // Shared server-push stream. Events contain only a category, never message/media content.
- const liveUrl={{ url_for('live_events_stream', tab_session=session.get('auth_tab_session',''))|tojson }};
+ const liveUrl={{ url_for('live_events_stream')|tojson }};
  const liveStatus=document.getElementById('campus-live-status');
  const liveListeners=new Set();
  const updateLiveStatus=(state,label)=>{if(!liveStatus)return;liveStatus.classList.toggle('is-live',state==='live');liveStatus.classList.toggle('is-reconnecting',state!=='live');liveStatus.querySelector('.live-label')?.replaceChildren(document.createTextNode(label));liveStatus.title=state==='live'?'Mises à jour instantanées actives':'La connexion live se reconnecte automatiquement';};
@@ -357,7 +302,7 @@
    liveSource.addEventListener('open',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('ready',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('change',event=>{let data={topic:'site'};try{data=JSON.parse(event.data)||data;}catch(_){};window.dispatchEvent(new CustomEvent('campus:live-change',{detail:data}));for(const item of Array.from(liveListeners)){try{if(item.topics==='*'||item.topics.includes(data.topic))item.callback(data);}catch(e){console.warn('Campus live subscriber error',e);}}});
-   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session…');window.location.replace(tabLoginUrl);});
+   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session…');window.location.replace(loginUrl);});
    liveSource.addEventListener('error',()=>updateLiveStatus('reconnecting','Reconnexion…'));
  }catch(error){updateLiveStatus('reconnecting','Polling secours');}
  window.CampusLive={
@@ -469,7 +414,7 @@
  let navStack=[],navCursor=-1;
  try{
   const saved=JSON.parse(sessionStorage.getItem(navigationStorageKey)||'{}');
-  navStack=Array.isArray(saved.stack)?saved.stack.filter(x=>typeof x==='string'&&x.startsWith('/')&&!x.startsWith('//')):[];
+  navStack=Array.isArray(saved.stack)?saved.stack.filter(x=>typeof x==='string'&&x.startsWith('/')&&!x.startsWith('//')&&x.length<=1800&&!x.includes('/login?next=')):[];
   navCursor=Number.isInteger(saved.cursor)?saved.cursor:navStack.length-1;
   navCursor=Math.max(-1,Math.min(navCursor,navStack.length-1));
   const current=currentAppUrl();
@@ -502,8 +447,9 @@
   try{
    const u=new URL(target,window.location.origin);
    if(u.origin!==window.location.origin||!u.pathname.startsWith('/')||u.pathname.startsWith('//'))throw new Error('unsafe target');
-   if(typeof activeTabToken==='string'&&activeTabToken&&!u.searchParams.has('tab_session'))u.searchParams.set('tab_session',activeTabToken);
+   u.searchParams.delete('tab_session');
    const targetPath=u.pathname+u.search+u.hash;
+   if(targetPath.length>1800)throw new Error('oversized navigation target');
    try{
     const ref=document.referrer?new URL(document.referrer):null;
     if(ref&&ref.origin===window.location.origin&&(ref.pathname+ref.search+ref.hash)===targetPath&&history.length>1){history.back();return;}

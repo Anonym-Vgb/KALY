@@ -2,13 +2,13 @@
   data-context-type="{{ live_call_context_type }}"
   data-context-id="{{ live_call_context_id }}"
   data-current-user-id="{{ current_user.id }}"
-  data-context-api="{{ url_for('live_call_context_api', tab_session=session.get('auth_tab_session','')) }}"
-  data-signals-url-template="{{ url_for('live_call_signals_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
-  data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
-  data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
-  data-annotations-url-template="{{ url_for('live_call_annotations_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+  data-context-api="{{ url_for('live_call_context_api') }}"
+  data-signals-url-template="{{ url_for('live_call_signals_api', call_id=999999) }}"
+  data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999) }}"
+  data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999) }}"
+  data-annotations-url-template="{{ url_for('live_call_annotations_api', call_id=999999) }}"
   data-csrf="{{ csrf_token() }}"
-  data-tab-session="{{ session.get('auth_tab_session','') }}">
+>
   <header class="live-call-heading">
     <div class="live-call-icon" aria-hidden="true">☎</div>
     <div class="live-call-title"><h2>Appels audio et vidéo</h2><p>En direct, sans enregistrement des conversations.</p></div>

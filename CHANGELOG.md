@@ -499,3 +499,13 @@
 - Ajout du partage d’écran pour le formateur pendant les sessions de tutorat en mode vidéo.
 - Ajout d’un tableau d’annotation partagé : stylo, surligneur, gomme, couleur, épaisseur et effacement synchronisé.
 - Les annotations sont limitées aux participants authentifiés de l’appel et sont purgées à la fin de la session.
+
+
+## 2.2.1 — Correctif Request Line et synchronisation multi-appareils (11 décembre 2026)
+
+- Suppression complète du contrôle de session par onglet utilisant `sessionStorage` et `BroadcastChannel`, responsable de redirections de connexion répétées.
+- Fin de l’ajout automatique du paramètre `tab_session` aux liens, appels, médias et redirections.
+- Conservation des sessions serveur individuelles par appareil dans `auth_sessions`; plusieurs appareils et onglets sont autorisés.
+- Nettoyage des anciens marqueurs dans les URL de retour et rejet des destinations de plus de 1 800 caractères ou pointant vers une boucle de connexion.
+- Aucun changement au schéma SQL, aux secrets Render ou aux données enregistrées.
+- Validation : compilation Python, JavaScript du Service Worker et 127 tests automatisés statiques réussis. Les tests d’intégration Flask n’ont pas pu être lancés dans l’environnement de préparation, où Flask n’est pas installé.

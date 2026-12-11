@@ -3,13 +3,12 @@
 {% block content %}
 <div class="owner-surveillance-page" id="owner-call-surveillance"
      data-current-user-id="{{ current_user.id }}"
-     data-tab-session="{{ session.get('auth_tab_session','') }}"
      data-csrf="{{ csrf_token() }}"
-     data-calls-api="{{ url_for('owner_surveillance_calls_api', tab_session=session.get('auth_tab_session','')) }}"
-     data-feed-api="{{ url_for('owner_live_feed', tab_session=session.get('auth_tab_session','')) }}"
-     data-join-base="{{ url_for('owner_surveillance_join_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
-     data-leave-base="{{ url_for('owner_surveillance_leave_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
-     data-signals-base="{{ url_for('live_call_signals_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}">
+     data-calls-api="{{ url_for('owner_surveillance_calls_api') }}"
+     data-feed-api="{{ url_for('owner_live_feed') }}"
+     data-join-base="{{ url_for('owner_surveillance_join_api', call_id=999999) }}"
+     data-leave-base="{{ url_for('owner_surveillance_leave_api', call_id=999999) }}"
+     data-signals-base="{{ url_for('live_call_signals_api', call_id=999999) }}">
   <header class="ops-hero">
     <div>
       <span class="ops-kicker"><i></i> OWNER CONTROL · SUPERVISION VISIBLE</span>
@@ -62,9 +61,9 @@
  const monitored=new Map(); let lastCalls=[], refreshBusy=false;
  const fmt=n=>{n=Math.max(0,Number(n)||0);const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=Math.floor(n%60);return h?`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;};
  const safe=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=String(value??'');return el;};
- const withTab=url=>{const u=new URL(url,location.origin);if(tab)u.searchParams.set('tab_session',tab);return u.pathname+u.search;};
+ const withTab=url=>{const u=new URL(url,location.origin);return u.pathname+u.search;};
  const callUrl=(base,id)=>{const u=new URL(base,location.origin);u.pathname=u.pathname.replace('/999999/','/'+Number(id)+'/');return withTab(u.pathname+u.search);};
- async function api(url, options={}){const headers={'Accept':'application/json','X-Tab-Session':tab,...(options.headers||{})};if(options.method==='POST'){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}const response=await fetch(withTab(url),{credentials:'same-origin',cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Erreur ${response.status}`);return data;}
+ async function api(url, options={}){const headers={'Accept':'application/json',...(options.headers||{})};if(options.method==='POST'){headers['Content-Type']='application/json';headers['X-CSRFToken']=csrf;}const response=await fetch(withTab(url),{credentials:'same-origin',cache:'no-store',...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`Erreur ${response.status}`);return data;}
  function setError(msg){const e=$('#ops-call-error');e.hidden=!msg;e.textContent=msg||'';}
  function updateCounts(){const c=$('#ops-monitored-count');if(c)c.textContent=`${monitored.size} / 3`;}
  function mkMediaTile(state,userId,stream){const old=state.tiles.get(userId);const who=(state.call.participants||[]).find(p=>Number(p.user_id)===Number(userId));const mode=state.call.media_mode;let tile=old;
@@ -78,7 +77,7 @@
   pc.ontrack=e=>{let stream=state.streams.get(id);if(!stream){stream=e.streams?.[0]||new MediaStream();state.streams.set(id,stream);}if(e.streams?.[0])stream=e.streams[0];else if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);state.streams.set(id,stream);mkMediaTile(state,id,stream);};
   pc.onconnectionstatechange=()=>{const e=state.tile.querySelector('[data-monitor-status]');if(e&&pc.connectionState==='failed')e.textContent='Flux indisponible — le réseau peut exiger un relais TURN.';};
   state.peers.set(id,pc);return pc;}
- async function sendSignal(state,to,type,payload){await api(callUrl(signalsBase,state.id),{method:'POST',body:JSON.stringify({type,recipient_id:Number(to),payload,tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}
+ async function sendSignal(state,to,type,payload){await api(callUrl(signalsBase,state.id),{method:'POST',body:JSON.stringify({type,recipient_id:Number(to),payload,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}
  async function processSignal(state,signal){const from=Number(signal.sender_id),pc=makePeer(state,from);if(signal.type==='offer'){
    if(pc.signalingState!=='stable'&&pc.signalingState!=='have-remote-offer')return;
    await pc.setRemoteDescription(new RTCSessionDescription(signal.payload));pc.getTransceivers().forEach(t=>{try{t.direction='recvonly';}catch(e){}});for(const candidate of pc.__candidates.splice(0)){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch(e){}}
@@ -97,11 +96,11 @@
    if(d.ended||d.call?.status==='ended'){stopMonitor(state,false);return;}
   }catch(err){const status=state.tile.querySelector('[data-monitor-status]');if(status)status.textContent=err.message||'Flux indisponible';}finally{state.busy=false;}}
  function stopMedia(state){if(state.timer)clearInterval(state.timer);state.unsubscribeLive?.();for(const id of Array.from(state.peers.keys()))destroyPeer(state,id);state.closed=true;}
- async function stopMonitor(state,notify=true){if(!state||state.closed)return;stopMedia(state);monitored.delete(state.id);updateCounts();if(notify){try{await api(callUrl(leaveBase,state.id),{method:'POST',body:JSON.stringify({tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}catch(e){}}
+ async function stopMonitor(state,notify=true){if(!state||state.closed)return;stopMedia(state);monitored.delete(state.id);updateCounts();if(notify){try{await api(callUrl(leaveBase,state.id),{method:'POST',body:JSON.stringify({_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});}catch(e){}}
   state.tile.remove();renderList(lastCalls);}
  async function addMonitor(callId,reason){if(monitored.has(callId)){const state=monitored.get(callId);state.tile.scrollIntoView({behavior:'smooth',block:'center'});state.tile.classList.add('is-focused');setTimeout(()=>state.tile?.classList.remove('is-focused'),1800);return;}
   if(monitored.size>=3){setError('Trois fenêtres sont déjà ouvertes. Quitte une supervision avant d’en ajouter une autre pour préserver les ressources.');return;}
-  setError('');try{const response=await api(callUrl(joinBase,callId),{method:'POST',body:JSON.stringify({reason,tab_session:tab,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});const call=response.call;if(!call)throw new Error('L’appel n’est plus disponible.');
+  setError('');try{const response=await api(callUrl(joinBase,callId),{method:'POST',body:JSON.stringify({reason,_csrf:csrf}),headers:{'Content-Type':'application/json','X-CSRFToken':csrf}});const call=response.call;if(!call)throw new Error('L’appel n’est plus disponible.');
    const tile=safe('article','ops-monitor-tile');tile.dataset.callId=String(callId);const head=safe('header','ops-monitor-head');const title=safe('div','ops-monitor-title',`${call.media_mode==='video'?'▣ VIDÉO':'☎ AUDIO'} · ${call.context_type==='direct'?'Conversation individuelle':call.context_type==='community'?'Chat général':call.context_type==='workspace'?'Salon de travail':'Séance synchronisée'} #${callId}`);const exit=safe('button','button secondary small','Quitter la supervision');exit.type='button';head.append(title,exit);
    const status=safe('div','ops-monitor-status','Connexion au flux…');status.dataset.monitorStatus='1';const roster=safe('div','ops-monitor-roster','');roster.dataset.monitorRoster='1';const media=safe('div','ops-monitor-media','');media.id='ops-media-'+callId;const foot=safe('footer','ops-monitor-foot','Supervision visible · réception seule · non enregistré');const focus=safe('button','button secondary small','Mettre au premier plan');focus.type='button';head.append(focus);tile.append(head,status,roster,media,foot);$('#ops-monitor-grid').querySelector('.ops-empty-board')?.remove();$('#ops-monitor-grid').append(tile);
    const state={id:Number(callId),call,after:0,peers:new Map(),streams:new Map(),tiles:new Map(),tile,closed:false,busy:false,timer:null};monitored.set(state.id,state);updateCounts();
@@ -114,7 +113,7 @@
  const actionLabels={login_success:'Connexion validée',login_failed:'Connexion refusée',user_registered:'Inscription créée',user_approved:'Compte approuvé',token_payment_requested:'Paiement demandé',token_payment_reviewed:'Paiement traité',live_call_created:'Appel lancé',live_call_ended:'Appel terminé',owner_call_supervision_started:'Supervision démarrée',owner_call_supervision_ended:'Supervision terminée',moderation_report_created:'Signalement reçu',direct_message_reported:'Message signalé',tutor_session_requested:'Séance de tutorat demandée',page_area_changed:'Navigation sur le campus'};
  async function refreshFeed(){try{const d=await api(feedApi);$('#ops-feed-time').textContent='Mis à jour '+new Date(d.generated_at).toLocaleTimeString('fr-FR');const list=$('#ops-event-feed');list.replaceChildren();(d.events||[]).slice(0,12).forEach(ev=>{const row=safe('article','ops-event-row');row.append(safe('i','ops-event-dot',''),safe('span','ops-event-copy',`${actionLabels[ev.action]||ev.label||'Événement'} · ${ev.actor||'Bot Campus'} · ${ev.object||'activité'}`),safe('time','',new Date(ev.created_at).toLocaleTimeString('fr-FR')));list.append(row)});if(!list.children.length)list.append(safe('div','ops-empty','Aucun événement récent.'));}catch(e){}}
  $('#ops-refresh').addEventListener('click',()=>refreshCalls());const liveOpsRefresh=()=>{refreshCalls();refreshFeed()};let opsRefreshDebounce=null;window.CampusLive?.subscribe(['calls','chat','tutoring','commerce','accounts','moderation','operations','site'],()=>{clearTimeout(opsRefreshDebounce);opsRefreshDebounce=setTimeout(liveOpsRefresh,100)});refreshCalls();refreshFeed();const refreshTimer=setInterval(()=>{refreshCalls();refreshFeed();},5000);
- window.addEventListener('pagehide',()=>{clearInterval(refreshTimer);for(const state of monitored.values()){stopMedia(state);const url=callUrl(leaveBase,state.id);const body=JSON.stringify({_csrf:csrf,tab_session:tab});try{fetch(url,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Tab-Session':tab},body});}catch(e){}}});
+ window.addEventListener('pagehide',()=>{clearInterval(refreshTimer);for(const state of monitored.values()){stopMedia(state);const url=callUrl(leaveBase,state.id);const body=JSON.stringify({_csrf:csrf});try{fetch(url,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body});}catch(e){}}});
 })();
 </script>
 {% endblock %}

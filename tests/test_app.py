@@ -123,23 +123,25 @@ class CampusSmokeTests(unittest.TestCase):
         # The fixture approves this test account, but registration never creates a login session.
         self.assertEqual(self.client.get('/courses').status_code,302)
 
-    def test_shared_media_urls_carry_tab_marker_and_download_mode(self):
-        marker='t' * 48
+    def test_shared_media_urls_use_session_cookie_without_oversized_tab_query(self):
         with campus.app.test_request_context('/community'):
-            campus.session['auth_tab_session']=marker
             preview=campus.shared_media_url(41)
             download=campus.shared_media_url(41, download=True)
             session_preview=campus.tutor_session_media_url(17)
             session_download=campus.tutor_session_media_url(17, download=True)
-        self.assertIn('/shared-media/41?', preview)
-        self.assertIn('tab_session='+marker, preview)
-        self.assertNotIn('download=1', preview)
-        self.assertIn('tab_session='+marker, download)
-        self.assertIn('download=1', download)
-        self.assertIn('/tutor-session-media/17?', session_preview)
-        self.assertIn('tab_session='+marker, session_preview)
-        self.assertIn('tab_session='+marker, session_download)
-        self.assertIn('download=1', session_download)
+        self.assertEqual(preview, '/shared-media/41')
+        self.assertNotIn('tab_session', preview)
+        self.assertEqual(download, '/shared-media/41?download=1')
+        self.assertEqual(session_preview, '/tutor-session-media/17')
+        self.assertNotIn('tab_session', session_preview)
+        self.assertEqual(session_download, '/tutor-session-media/17?download=1')
+
+    def test_safe_redirect_removes_legacy_tab_marker_and_caps_url_length(self):
+        with campus.app.test_request_context('/'):
+            cleaned=campus.safe_redirect_target('/courses?tab_session=legacy-marker&subject=math')
+            oversized=campus.safe_redirect_target('/courses?x=' + ('a' * 2000))
+        self.assertEqual(cleaned, '/courses?subject=math')
+        self.assertEqual(oversized, '/dashboard')
 
     def test_community_media_can_be_previewed_and_downloaded_by_owner(self):
         self.register('owner_test','Propriétaire Test',owner=True)
@@ -605,13 +607,13 @@ class CampusSmokeTests(unittest.TestCase):
         self.assertIn('access_requests', (Path(campus.BASE)/'templates'/'admin.html').read_text(encoding='utf-8'))
 
 
-    def test_same_tab_post_redirect_keeps_the_tab_marker(self):
+    def test_redirect_does_not_append_tab_markers_to_request_urls(self):
         self.register('owner_test','Propriétaire Test',owner=True)
         response=self.client.get('/dashboard',follow_redirects=False)
         self.assertEqual(response.status_code,302)
         location=response.headers.get('Location','')
         self.assertIn('/admin',location)
-        self.assertRegex(location,r'tab_session=[A-Za-z0-9_-]{32,120}')
+        self.assertNotIn('tab_session',location)
 
     def test_course_access_request_notifies_student_owner_and_monitoring(self):
         self.register('owner_test','Propriétaire Test',owner=True)

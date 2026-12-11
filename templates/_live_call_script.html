@@ -8,7 +8,7 @@
  const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
  const roots=$$ (document,'[data-live-call-panel]');
  roots.forEach(panel=>{
-   const contextType=panel.dataset.contextType,contextId=Number(panel.dataset.contextId||0),myId=Number(panel.dataset.currentUserId||0),tabToken=panel.dataset.tabSession,csrf=panel.dataset.csrf;
+   const contextType=panel.dataset.contextType,contextId=Number(panel.dataset.contextId||0),myId=Number(panel.dataset.currentUserId||0),csrf=panel.dataset.csrf;
    const contextApi=panel.dataset.contextApi,signalsTemplate=panel.dataset.signalsUrlTemplate,responseTemplate=panel.dataset.responseUrlTemplate,leaveTemplate=panel.dataset.leaveUrlTemplate,annotationsTemplate=panel.dataset.annotationsUrlTemplate;
    const createBox=$(panel,'[data-live-call-create]'),badge=$(panel,'[data-live-call-badge]'),statusBox=$(panel,'[data-live-call-state]'),statusDuration=$(panel,'[data-live-call-duration]');
    const incoming=$(panel,'[data-live-call-incoming]'),incomingTitle=$(panel,'[data-live-call-incoming-title]'),incomingText=$(panel,'[data-live-call-incoming-text]');
@@ -19,9 +19,9 @@
    const annotationStrokes=[];const annotationCtx=annotationCanvas?.getContext('2d');
    const peers=new Map(),remoteTiles=new Map();
    const callUrl=(template,id)=>{const u=new URL(template,location.origin);u.pathname=u.pathname.replace('/999999/','/'+Number(id)+'/');return u.pathname+u.search;};
-   const withQuery=(base,params)=>{const u=new URL(base,location.origin);Object.entries(params||{}).forEach(([k,v])=>u.searchParams.set(k,String(v)));if(tabToken)u.searchParams.set('tab_session',tabToken);return u.pathname+u.search;};
-   async function getJson(url){const r=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json','X-Tab-Session':tabToken}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`La requête a échoué (${r.status}).`);return d;}
-   async function postJson(url,payload){const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRFToken':csrf,'X-Tab-Session':tabToken},body:JSON.stringify({...payload,_csrf:csrf,tab_session:tabToken})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`La requête a échoué (${r.status}).`);return d;}
+   const withQuery=(base,params)=>{const u=new URL(base,location.origin);Object.entries(params||{}).forEach(([k,v])=>u.searchParams.set(k,String(v)));return u.pathname+u.search;};
+   async function getJson(url){const r=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`La requête a échoué (${r.status}).`);return d;}
+   async function postJson(url,payload){const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify({...payload,_csrf:csrf})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`La requête a échoué (${r.status}).`);return d;}
    function showError(message){errorBox.hidden=!message;errorBox.textContent=message||'';if(message)window.vcToast?.(message,'error');}
    function setBusy(isBusy){startButtons.forEach(b=>b.disabled=!!isBusy);if(joinButton)joinButton.disabled=!!isBusy;if(laterButton)laterButton.disabled=!!isBusy;}
    function contextQuery(){return withQuery(contextApi,{context_type:contextType,context_id:contextId});}
@@ -171,7 +171,7 @@
    undoAnnotationsButton?.addEventListener('click',async()=>{if(!annotationStrokes.length)return;annotationStrokes.pop();redrawAnnotationCanvas();updateClassToolState();if(currentCall){try{await sendAnnotation('undo',{});}catch(err){showError('Annulation locale effectuée, mais non synchronisée : '+err.message);}}});
    window.addEventListener('resize',resizeAnnotationCanvas);if(window.ResizeObserver&&annotationStage){const stageObserver=new ResizeObserver(resizeAnnotationCanvas);stageObserver.observe(annotationStage);}
    window.CampusLive?.subscribe(['calls','site'],()=>{if(localStream&&currentCall)pollSignals();else refreshContext()});window.CampusLive?.subscribe(['tutoring','chat','site'],()=>{if(!localStream)refreshContext()});renderCall(null);refreshContext();resizeAnnotationCanvas();contextTimer=setInterval(()=>{if(!localStream)refreshContext();},15000);
-   window.addEventListener('pagehide',()=>{if(currentCall&&localStream){const url=callUrl(leaveTemplate,currentCall.id);const payload=JSON.stringify({end_call:Number(currentCall.initiator_id)===myId,_csrf:csrf,tab_session:tabToken});try{fetch(url,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf,'X-Tab-Session':tabToken},body:payload});}catch(e){}stopMediaOnly();}});
+   window.addEventListener('pagehide',()=>{if(currentCall&&localStream){const url=callUrl(leaveTemplate,currentCall.id);const payload=JSON.stringify({end_call:Number(currentCall.initiator_id)===myId,_csrf:csrf});try{fetch(url,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:payload});}catch(e){}stopMediaOnly();}});
  });
 })();
 </script>

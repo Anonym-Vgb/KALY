@@ -10,8 +10,8 @@
   </section>
   <section class="panel auth-panel">
     <h2>{{ 'Créer un compte' if mode=='register' else 'Connexion' }}</h2>
-    <p class="muted">{{ 'Choisis le type de compte qui correspond à ton utilisation du campus.' if mode=='register' else 'Connecte-toi avec ton identifiant ou ton adresse e-mail et ton mot de passe.' }}</p>{% if mode!='register' %}<p class="fineprint">Pour ta sécurité, chaque onglet authentifié est lié à sa session. Un lien partagé ouvre la page demandée, pas le compte de la personne qui l’a envoyé. Après connexion, garde les liens de navigation de cet onglet.</p>{% endif %}
-    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="tab_nonce" value="">
+    <p class="muted">{{ 'Choisis le type de compte qui correspond à ton utilisation du campus.' if mode=='register' else 'Connecte-toi avec ton identifiant ou ton adresse e-mail et ton mot de passe.' }}</p>{% if mode!='register' %}<p class="fineprint">Un lien partagé ouvre la page demandée, pas le compte de la personne qui l’a envoyé. Tu peux rester connecté sur plusieurs appareils ; tes données enregistrées sont partagées entre eux.</p>{% endif %}
+    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
       {% if mode=='register' %}<label>Nom complet ou nom affiché<input name="display_name" required minlength="2" maxlength="80" autocomplete="name"></label>{% endif %}
       {% if mode=='register' %}<label>Adresse e-mail{% if supabase_auth_enabled %} <span class="required-mark">(obligatoire · Supabase)</span>{% else %} <span class="muted">(facultative en mode local)</span>{% endif %}<input type="email" name="email" maxlength="254" autocomplete="email" {% if supabase_auth_enabled %}required{% endif %}></label>{% endif %}
       <label>{% if mode=='register' %}Identifiant{% else %}Identifiant ou adresse e-mail{% endif %}<input name="username" required minlength="3" maxlength="{{ 32 if mode=='register' else 254 }}" autocomplete="username"></label>
@@ -32,18 +32,6 @@
 (()=>{
  const claim=document.getElementById('claim-owner-toggle'),wrap=document.getElementById('owner-pin-wrap'),role=document.querySelector('[name="requested_role"]');
  function sync(){if(wrap)wrap.hidden=!claim?.checked;if(role&&claim?.checked)role.value='learner';if(role)role.disabled=!!claim?.checked;}claim?.addEventListener('change',sync);sync();
- const form=document.querySelector('.auth-panel form');form?.addEventListener('submit',()=>{
-   const field=form.querySelector('[name="tab_nonce"]');let nonce='';
-   const existingToken={{ session.get('auth_tab_session','')|tojson }};
-   try{
-     const stored=sessionStorage.getItem('cn-tab-session');
-     // Reuse a marker only when this is already the bound tab. A different tab gets
-     // its own nonce, so the server can refuse it without displacing the first session.
-     if(existingToken&&stored===existingToken)nonce=existingToken;
-     else{const bytes=new Uint8Array(36);crypto.getRandomValues(bytes);nonce=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');sessionStorage.setItem('cn-tab-session',nonce);}
-   }catch(_){nonce='';}
-   if(field)field.value=nonce;
- });
 })();
 </script>
 {% endblock %}

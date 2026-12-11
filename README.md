@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.0.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.1.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -25,7 +25,7 @@ Ne jamais publier de fichier `.env` ou de secret réel dans GitHub.
 
 ## Comptes sur plusieurs appareils et synchronisation
 
-Le même compte peut être connecté en même temps sur plusieurs téléphones, tablettes et ordinateurs. Chaque appareil reçoit sa propre session, qui expire après 30 jours d’inactivité par défaut (`VAGABOND_SESSION_TTL_DAYS`, valeur autorisée 1 à 90). Les onglets d’un même navigateur partagent les cookies de ce navigateur.
+Le même compte peut être connecté en même temps sur plusieurs téléphones, tablettes et ordinateurs. Chaque appareil reçoit sa propre session, qui expire après 30 jours d’inactivité par défaut (`VAGABOND_SESSION_TTL_DAYS`, valeur autorisée 1 à 90). Les onglets d’un même navigateur partagent les cookies de ce navigateur. Aucun jeton de session n’est ajouté aux URL.
 
 Les données enregistrées dans la base PostgreSQL centrale (profil, cours, messages, inscriptions, progression, notes, séances et paramètres stockés en base) sont communes aux appareils. Un élément encore dans un formulaire, un cache ou le stockage local du navigateur n’est pas encore synchronisé. Sur Render Free, les fichiers sous `/tmp` restent éphémères : les médias et documents doivent être déplacés vers un stockage objet durable avant un usage de production.
 
@@ -55,3 +55,9 @@ Les séances vidéo permettent au formateur de partager son écran. Les particip
 Utiliser `.env.example` comme modèle local. Les valeurs réelles (`DATABASE_URL`, clés Supabase,
 clés Push et secrets propriétaire) doivent être ajoutées dans les variables d'environnement
 de l'hébergeur, jamais dans le dépôt.
+
+## Correctif 2.2.1 — URL trop longue et redirections
+
+Cette version retire le contrôle historique par onglet qui pouvait renvoyer plusieurs fois vers la connexion en imbriquant le paramètre `next`. Les URL ne contiennent plus de marqueur `tab_session`; les médias et les API reposent sur le cookie de session sécurisé et sur leurs contrôles d’accès serveur. Les destinations de retour sont nettoyées des anciens marqueurs et plafonnées à 1 800 caractères pour rester sous la limite de ligne de requête de l’hébergeur.
+
+Aucune migration SQL ni nouvelle variable Render n’est requise. Remplacer les fichiers de l’application, conserver `.git`, faire un commit puis pousser vers GitHub. Après le redéploiement, ouvrir l’adresse racine du site (par exemple `https://kaly-s4rs.onrender.com/`) dans un nouvel onglet, et non l’ancienne longue adresse contenant `?next=`.

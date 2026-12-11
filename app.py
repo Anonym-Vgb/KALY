@@ -1453,35 +1453,22 @@ def _maintenance_request_authorized():
 
 
 def shared_media_url(asset_id, download=False):
-    """Build a protected media URL that carries this tab's auth marker."""
-    values = {'asset_id': int(asset_id), 'tab_session': session.get('auth_tab_session', '')}
+    """Build a protected media URL; authorization is checked from the secure session cookie."""
+    values = {'asset_id': int(asset_id)}
     if download:
         values['download'] = '1'
     return url_for('chat_media_view', **values)
 
 
 def tutor_session_media_url(media_id, download=False):
-    """Build a protected tutor-session media URL for the current authenticated tab."""
-    values = {'media_id': int(media_id), 'tab_session': session.get('auth_tab_session', '')}
+    """Build a protected tutoring-media URL without putting session markers in the address."""
+    values = {'media_id': int(media_id)}
     if download:
         values['download'] = '1'
     return url_for('tutor_session_media_view', **values)
 
-def _valid_tab_token(value):
-    return isinstance(value, str) and 32 <= len(value) <= 120 and bool(re.fullmatch(r'[A-Za-z0-9_-]+', value))
 
-
-def _with_tab_token(target, token):
-    """Keep the active browser-tab marker on a safe local redirect target."""
-    if not isinstance(target, str) or not target.startswith('/') or target.startswith('//') or not _valid_tab_token(token):
-        return url_for('dashboard')
-    parts = urlsplit(target)
-    query = parse_qs(parts.query, keep_blank_values=True)
-    query['tab_session'] = [token]
-    return urlunsplit(('', '', parts.path or '/', urlencode(query, doseq=True), parts.fragment))
-
-
-def activate_login_session(user_id, tab_token=None):
+def activate_login_session(user_id):
     """Create or reuse an authenticated session independently for each device/browser.
 
     A login from a phone, tablet or computer never invalidates another device.
@@ -1510,7 +1497,6 @@ def activate_login_session(user_id, tab_token=None):
             c.commit()
             session['user_id'] = int(user_id)
             session['auth_session_id'] = str(current_sid)
-            session.setdefault('auth_tab_session', secrets.token_urlsafe(32))
             session['auth_last_activity_at'] = started
             session.setdefault('auth_started_at', started)
             session.permanent = True
@@ -1524,14 +1510,12 @@ def activate_login_session(user_id, tab_token=None):
                   (int(current_user_id), str(current_sid)))
 
     sid = secrets.token_urlsafe(40)
-    safe_tab_token = tab_token if _valid_tab_token(tab_token) else secrets.token_urlsafe(32)
     c.execute('INSERT INTO auth_sessions(user_id,session_id,started_at,last_activity_at) VALUES(?,?,?,?)',
               (int(user_id), sid, started, started))
     c.commit()
     session.clear()
     session['user_id'] = int(user_id)
     session['auth_session_id'] = sid
-    session['auth_tab_session'] = safe_tab_token
     session['auth_started_at'] = started
     session['auth_last_activity_at'] = started
     session.permanent = True
@@ -1721,6 +1705,9 @@ def scheduled_tutor_session_lifecycle():
 @app.before_request
 def load_user_and_check_csrf():
     g.user = None
+    # Discard obsolete per-tab markers from cookies created by earlier releases.
+    session.pop('auth_tab_session', None)
+    session.pop('pending_owner_mfa_tab_nonce', None)
     auth_user_id = session.get('user_id')
     if auth_user_id:
         sid = session.get('auth_session_id')
@@ -1883,15 +1870,7 @@ def prevent_stale_session_pages(response):
         response.headers['Cache-Control'] = 'private, no-store, max-age=0, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
-    token = session.get('auth_tab_session', '') if getattr(g, 'user', None) else ''
-    if response.status_code in (301, 302, 303, 307, 308) and _valid_tab_token(token):
-        location = response.headers.get('Location', '')
-        if location.startswith('/') and not location.startswith('//'):
-            parsed_location = urlsplit(location)
-            # Don't bind the login screen to the existing account session: it may be
-            # intentionally opened in another tab to start a fresh login.
-            if parsed_location.path not in (url_for('login'), url_for('logout')) and not parsed_location.path.startswith('/static/'):
-                response.headers['Location'] = _with_tab_token(location, token)
+    # No tab marker is appended to redirects: it previously caused nested next= URLs.
     # Local SQLite development has no cross-worker NOTIFY; fan out successful user writes
     # within this process. Production PostgreSQL publishes inside the DB transaction.
     if (not using_postgres() and request.method in {'POST','PUT','PATCH','DELETE'}
@@ -2940,11 +2919,20 @@ def can_access_course(course):
     return get_db().execute('SELECT 1 FROM enrollments WHERE user_id=? AND course_id=?', (g.user['id'],course_id)).fetchone() is not None
 
 def safe_redirect_target(target):
-    from urllib.parse import urlparse
-    if not target: return url_for('dashboard')
-    parsed = urlparse(target)
-    if parsed.netloc or parsed.scheme or not target.startswith('/') or target.startswith('//'): return url_for('dashboard')
-    return target
+    """Accept a short same-origin return path; discard obsolete tab markers and login loops."""
+    if not isinstance(target, str) or not target or len(target) > 1800:
+        return url_for('dashboard')
+    parsed = urlsplit(target)
+    if parsed.netloc or parsed.scheme or not target.startswith('/') or target.startswith('//'):
+        return url_for('dashboard')
+    if parsed.path in {url_for('login'), url_for('logout')}:
+        return url_for('dashboard')
+    # Old releases embedded a per-tab token in every link. Strip it during migration.
+    query_items = [(k, v) for k, v in parse_qs(parsed.query, keep_blank_values=True).items()
+                   if k not in {'tab_session', '_tab_session', 'tab_required'}]
+    clean_query = urlencode([(k, value) for k, values in query_items for value in values])
+    cleaned = urlunsplit(('', '', parsed.path or '/', clean_query, parsed.fragment))
+    return cleaned if len(cleaned) <= 1800 else url_for('dashboard')
 
 @app.route('/')
 def index():
@@ -3102,9 +3090,9 @@ def register():
                                 url_for('admin') + '#inscriptions','registration-pending-owner-bootstrap')
                         seed_starter_content(uid)
                         if not supabase_user_id:
-                            activate_login_session(uid, request.form.get('tab_nonce')); log_action('login','user',uid,'Connexion initiale du propriétaire; onglet unique'); get_db().commit()
+                            activate_login_session(uid); log_action('login','user',uid,'Connexion initiale du propriétaire; session indépendante par appareil'); get_db().commit()
                             flash('Ton compte propriétaire est prêt. Protège soigneusement tes identifiants.', 'success')
-                            return redirect(_with_tab_token(url_for('dashboard'), session.get('auth_tab_session','')))
+                            return redirect(url_for('dashboard'))
                         flash('Compte propriétaire créé. Confirme ton adresse e-mail Supabase, puis connecte-toi.', 'success')
                         return redirect(url_for('login'))
                     flash('Ta demande a été enregistrée. Elle doit être validée avant que tu puisses accéder au campus. Consulte ton e-mail pour confirmer ton adresse si Supabase le demande.', 'success')
@@ -3196,18 +3184,18 @@ def login():
             session['pending_owner_mfa_user_id'] = int(user['id'])
             session['pending_owner_mfa_until'] = time.time() + 180
             session['pending_owner_mfa_failures'] = 0
-            session['pending_owner_mfa_tab_nonce'] = request.form.get('tab_nonce', '')
+            session.pop('pending_owner_mfa_tab_nonce', None)
             session['pending_owner_mfa_next'] = safe_redirect_target(request.args.get('next'))
             csrf_token()
             return redirect(url_for('owner_mfa_verify'))
         else:
             _clear_login_failures(c,attempt_key)
-            active_sid = activate_login_session(user['id'], request.form.get('tab_nonce'))
+            active_sid = activate_login_session(user['id'])
             get_db().execute('UPDATE users SET last_login_at=? WHERE id=?',(now(),user['id']))
             log_action('login','user',user['id'],'Connexion réussie; session indépendante de cet appareil')
             get_db().commit()
             target = safe_redirect_target(request.args.get('next'))
-            return redirect(_with_tab_token(target, session.get('auth_tab_session','')))
+            return redirect(safe_redirect_target(target))
     return render_template('auth.html', mode='login', supabase_auth_enabled=supabase_auth_configured())
 
 @app.route('/logout', methods=['POST'])
@@ -5233,8 +5221,8 @@ def chat_media_view(asset_id):
     if not allowed or (asset['status']=='rejected' and role!='owner' and asset['uploader_id']!=uid): abort(404)
     path=UPLOADS/asset['stored_name']
     if not path.is_file(): abort(404)
-    # Browser media requests (img/video) must include tab_session; this route is protected
-    # by the global per-tab guard. download=1 switches from inline preview to attachment.
+    # Browser media is protected by the authenticated session cookie and participant checks.
+    # download=1 switches from inline preview to attachment.
     as_download = request.args.get('download') == '1'
     response=send_file(path,as_attachment=as_download,download_name=asset['original_name'],mimetype=asset['mime_type'],conditional=True, max_age=0)
     response.headers['X-Content-Type-Options']='nosniff'
@@ -7226,15 +7214,15 @@ def owner_mfa_verify():
         target = session.get('pending_owner_mfa_next') or url_for('owner_control_center')
         if target == url_for('dashboard'):
             target = url_for('owner_control_center')
-        tab_nonce = session.get('pending_owner_mfa_tab_nonce', '')
-        active_sid = activate_login_session(int(pending_id), tab_nonce)
+        session.pop('pending_owner_mfa_tab_nonce', None)
+        active_sid = activate_login_session(int(pending_id))
         # MFA protects each sign-in; it does not impose an exclusive device lock.
         # The new auth_sessions row is independent from every other device.
         session['owner_mfa_verified_at'] = time.time()
         c.execute('UPDATE users SET last_login_at=? WHERE id=?', (now(), int(pending_id)))
         log_action('login', 'user', int(pending_id), 'Connexion propriétaire réussie après vérification MFA' + (' avec code de secours à usage unique' if used_recovery else ''))
         c.commit()
-        return redirect(_with_tab_token(safe_redirect_target(target), session.get('auth_tab_session', '')))
+        return redirect(safe_redirect_target(target))
     return render_template('owner_mfa_verify.html', display_name=user['display_name'], remaining=5)
 
 
@@ -7291,7 +7279,7 @@ def owner_mfa_reverify():
         c.commit()
         if request.args.get('repeat') == '1':
             flash('Vérification réussie. Pour éviter de conserver des données sensibles dans la session du navigateur, le formulaire précédent n’a pas été mémorisé : retourne au module et répète l’action.', 'info')
-        return redirect(_with_tab_token(target, session.get('auth_tab_session', '')))
+        return redirect(safe_redirect_target(target))
     return render_template('owner_mfa_reverify.html', next_target=target)
 
 
@@ -9270,7 +9258,7 @@ def tutor_session_messages_api(session_id):
         if item['attachment_id'] and item['attachment_status']=='rejected' and g.user['role']!='owner' and item['attachment_uploader_id']!=g.user['id']:
             item['attachment_id']=None; item['attachment_name']='Média masqué après contrôle.'
         elif item['attachment_id']:
-            item['attachment_url']=url_for('tutor_session_media_view',media_id=item['attachment_id'],tab_session=session.get('auth_tab_session',''))
+            item['attachment_url']=url_for('tutor_session_media_view',media_id=item['attachment_id'])
         items.append(item)
     return jsonify({'ok':True,'closed':False,'messages':items,'next_id':max([after]+[item['id'] for item in items])})
 

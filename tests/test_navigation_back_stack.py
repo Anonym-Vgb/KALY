@@ -18,6 +18,7 @@ def test_back_stack_only_accepts_same_origin_local_paths():
     assert "u.pathname.startsWith('//')" in source
 
 
-def test_back_button_preserves_current_tab_token():
+def test_back_button_does_not_inject_legacy_tab_token():
     source = (ROOT / 'templates' / 'base.html').read_text(encoding='utf-8')
-    assert "u.searchParams.set('tab_session',activeTabToken)" in source
+    assert "u.searchParams.set('tab_session',activeTabToken)" not in source
+    assert "u.searchParams.delete('tab_session')" in source
