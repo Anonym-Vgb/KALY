@@ -1,0 +1,7 @@
+name = "kalytron-learning-edge"
+main = "cloudflare/worker.js"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+# Configure ORIGIN_URL in Cloudflare Worker Settings > Variables.
+# Example: https://your-python-origin.example.com

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">KALYTRON Learning</title><desc id="desc">Identité visuelle KALYTRON Learning.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1c3b70"/><stop offset="1" stop-color="#101d35"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#55e0c2"/><stop offset="1" stop-color="#54a6ff"/></linearGradient>
+  </defs>
+  <rect x="3" y="3" width="90" height="90" rx="26" fill="url(#bg)"/>
+  <path d="M18 30c12-5 22-3 30 4v35c-9-7-19-8-30-3z" fill="#fff" fill-opacity=".96"/>
+  <path d="M78 30c-12-5-22-3-30 4v35c9-7 19-8 30-3z" fill="#dceaff"/>
+  <path d="M48 34v36" stroke="#1b3c6a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M27 43c5-1 10 0 14 3M27 51c5-1 10 0 14 3M55 46c5-3 9-4 14-3M55 54c5-3 9-4 14-3" fill="none" stroke="#91a8c9" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M63 19l6 0 0 6 6 0 0 6-6 0 0 6-6 0 0-6-6 0 0-6 6 0z" fill="url(#accent)" transform="translate(1 1) scale(.72)"/>
+  <circle cx="74" cy="72" r="7" fill="url(#accent)" stroke="#10223f" stroke-width="3"/>
+</svg>

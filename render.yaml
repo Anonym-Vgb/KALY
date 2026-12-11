@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: campus-numerique
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --worker-class gthread --workers 2 --threads 24 --timeout 120
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.6
+      - key: VAGABOND_DATA_DIR
+        value: /tmp/vagabond_city/data
+      - key: VAGABOND_DB
+        value: /tmp/vagabond_city/data/vagabond_city.sqlite3
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_REDIRECT_URL
+        sync: false
+      - key: APP_ORIGIN
+        sync: false
+      - key: VAGABOND_CRON_SECRET
+        sync: false
+      - key: VAGABOND_MAX_CONTENT_LENGTH_MB
+        value: '160'
+      - key: VAGABOND_UPLOADS_DIR
+        value: /tmp/vagabond_city/uploads
+      - key: VAGABOND_HTTPS
+        value: "1"
+      - key: VAGABOND_TRUST_PROXY
+        value: "1"
+      - key: VAGABOND_PRIVATE_ACCESS
+        value: "0"
+      - key: VAGABOND_SECRET_KEY
+        generateValue: true
+      - key: VAGABOND_OWNER_REGISTRATION_PIN
+        sync: false
+      - key: VAGABOND_VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAGABOND_VAPID_PRIVATE_KEY_B64
+        sync: false
+      - key: VAGABOND_VAPID_EMAIL
+        sync: false
