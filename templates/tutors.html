@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Tuteurs — KALYTRON Learning{% endblock %}
+{% block content %}
+<header class="page-heading tutor-directory-heading">
+  <div>
+    <span class="eyebrow">ANNUAIRE ACADÉMIQUE</span>
+    <h1>Trouve ton tuteur.</h1>
+    <p class="muted">Compare les matières, découvre les profils et contacte directement le tuteur qui correspond à tes objectifs.</p>
+  </div>
+</header>
+<div class="course-grid tutor-directory-grid">
+  {% for t in tutors %}
+  <article class="course-card tutor-directory-card">
+    <header class="tutor-card-header">
+      <div class="tutor-card-heading-copy">
+        <span class="tutor-verified-chip"><span aria-hidden="true">✓</span> Profil validé</span>
+        <h2 class="tutor-card-name"><a href="{{ url_for('public_profile',user_id=t.user_id) }}">{{ t.display_name }}</a></h2>
+      </div>
+      {% if t.rating_count %}<div class="tutor-rating-summary" aria-label="Note moyenne {{ '%.1f'|format(t.avg_rating) }} sur 5"><span aria-hidden="true">★</span><strong>{{ '%.1f'|format(t.avg_rating) }}</strong><small>/5</small></div>{% else %}<span class="tutor-new-tag">Nouveau</span>{% endif %}
+    </header>
+
+    {% if t.headline %}<p class="tutor-headline">{{ t.headline }}</p>{% endif %}
+    {% if t.subjects %}
+    <section class="tutor-card-section" aria-label="Matières enseignées">
+      <span class="tutor-field-label">MATIÈRES ET NIVEAUX</span>
+      <p class="tutor-subjects">{{ t.subjects }}</p>
+    </section>
+    {% endif %}
+
+    {% if t.bio %}
+    <section class="tutor-card-section tutor-bio-section">
+      <span class="tutor-field-label">PRÉSENTATION</span>
+      <p class="tutor-bio-preview">{{ t.bio }}</p>
+      <details class="tutor-expandable-copy">
+        <summary>Lire la présentation complète</summary>
+        <div class="tutor-full-copy">{{ t.bio }}</div>
+      </details>
+    </section>
+    {% else %}
+    <p class="tutor-empty-copy">Ce tuteur n’a pas encore ajouté de présentation.</p>
+    {% endif %}
+
+    {% if t.qualifications %}
+    <details class="tutor-qualifications">
+      <summary>Diplômes et qualifications</summary>
+      <div class="tutor-full-copy">{{ t.qualifications }}</div>
+    </details>
+    {% endif %}
+
+    <div class="tutor-card-footer">
+      <p class="tutor-review-count">★ {{ t.rating_count }} avis d’apprenants</p>
+      <div class="actions tutor-card-actions">
+        {% if current_user.id!=t.user_id %}
+        <a class="button primary small" href="{{ url_for('direct_chat',user_id=t.user_id) }}">Contacter</a>
+        {% endif %}
+        <a class="button secondary small" href="{{ url_for('public_profile',user_id=t.user_id) }}">Voir le profil</a>
+      </div>
+    </div>
+
+    {% if current_user.id!=t.user_id %}
+    <details class="tutor-review-details">
+      <summary>Donner ou modifier mon avis</summary>
+      <form method="post" action="{{ url_for('rate_tutor',user_id=t.user_id) }}" class="tutor-review-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label>Ta note
+          <select name="rating">
+            {% for n in range(5,0,-1) %}
+            <option value="{{ n }}" {% if my_ratings.get(t.user_id) and my_ratings[t.user_id].rating==n %}selected{% endif %}>{{ n }}/5</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Commentaire facultatif
+          <textarea name="review" maxlength="800" rows="3" placeholder="Partage un avis respectueux et utile.">{{ my_ratings[t.user_id].review if my_ratings.get(t.user_id) else '' }}</textarea>
+        </label>
+        <button class="button secondary small" type="submit">Envoyer mon avis</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+  {% else %}
+  <div class="empty-state">
+    <h2>Aucun profil disponible pour le moment</h2>
+    <p>Les profils apparaîtront ici après validation.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

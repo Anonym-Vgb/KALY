@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Gouvernance & sécurité — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="gov-shell">
+  <header class="gov-hero">
+    <div><span class="gov-kicker">OWNER CONTROL · ACCÈS PRIVILÉGIÉ</span><h1>Gouvernance <em>& sécurité</em></h1><p>Bloque les risques, protège les portefeuilles et garde une trace de chaque décision. Les historiques financiers ne sont jamais supprimés par une simple action de compte.</p></div>
+    <div class="gov-actions"><a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a><a class="button secondary" href="{{ url_for('owner_system_check') }}">Diagnostic système ↗</a></div>
+  </header>
+  <div class="gov-metrics">
+    <article><span>Portefeuilles gelés</span><strong>{{ frozen_count }}</strong></article>
+    <article><span>Comptes suspendus</span><strong>{{ suspended_count }}</strong></article>
+    <article><span>Paiements à contrôler</span><strong>{{ payments|length }}</strong></article>
+    <article><span>Retraits en attente</span><strong>{{ cashouts|length }}</strong></article>
+  </div>
+  <section class="gov-panel" id="accounts">
+    <div class="gov-heading"><div><span class="gov-kicker">01 · IDENTITÉS</span><h2>Comptes & portefeuilles</h2><p>Les actions exigent un motif et sont inscrites au journal d’audit.</p></div><form class="gov-search" method="get"><input name="q" value="{{ query }}" placeholder="Rechercher identifiant ou nom" aria-label="Rechercher un utilisateur"><button class="button primary" type="submit">Rechercher</button></form></div>
+    <div class="gov-account-list">
+    {% for u in users %}
+      <article class="gov-account" id="user-{{ u.id }}">
+        <div class="gov-account-top"><div class="gov-avatar">{{ u.display_name[:1]|upper }}</div><div class="gov-account-name"><h3>{{ u.display_name }}</h3><p>@{{ u.username }} · {{ roles.get(u.role,u.role) }}</p><div class="gov-pills"><span class="gov-pill {{ 'warn' if u.status in ['pending','suspended'] else 'ok' }}">{{ u.status }}</span>{% if u.wallet_frozen %}<span class="gov-pill danger">Portefeuille gelé</span>{% endif %}{% if u.account_archived %}<span class="gov-pill danger">Compte archivé</span>{% endif %}</div></div><div class="gov-balance"><small>Solde actuel</small><strong>{{ '{:,}'.format(u.token_balance).replace(',', ' ') }} jetons</strong></div></div>
+        <form method="post" action="{{ url_for('owner_governance_user_action', user_id=u.id) }}" class="gov-user-actions">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <label class="gov-reason">Motif obligatoire<input name="reason" required minlength="4" maxlength="700" placeholder="Ex. vérification de transaction en cours"></label>
+          <div class="gov-buttons">
+            {% if u.status != 'suspended' and not u.account_archived %}<button class="button gov-danger-button" name="action" value="suspend">Suspendre l’accès</button>{% elif u.status=='suspended' and not u.account_archived %}<button class="button secondary" name="action" value="reactivate">Réactiver l’accès</button>{% endif %}
+            {% if not u.wallet_frozen and not u.account_archived %}<button class="button gov-danger-button" name="action" value="freeze_wallet">Geler le portefeuille</button>{% elif u.wallet_frozen %}<button class="button secondary" name="action" value="unfreeze_wallet">Dégeler le portefeuille</button>{% endif %}
+            {% if not u.account_archived %}<button class="button gov-danger-button" name="action" value="archive_account" data-confirm="Archiver ce compte ? Les historiques financiers seront conservés.">Archiver le compte</button>{% else %}<button class="button secondary" name="action" value="restore_account">Restaurer le compte</button>{% endif %}
+          </div>
+        </form>
+      </article>
+    {% else %}<p class="gov-empty">Aucun compte ne correspond à cette recherche.</p>{% endfor %}
+    </div>
+    <p class="gov-footnote">Pour préserver l’historique pédagogique et comptable, « Archiver » désactive le compte et conserve ses références. La suppression physique d’un compte avec des transactions liées n’est pas proposée.</p>
+  </section>
+  <section class="gov-panel" id="transactions">
+    <div class="gov-heading"><div><span class="gov-kicker">02 · GEL TEMPORAIRE</span><h2>Bloquer une transaction</h2><p>Un blocage empêche le traitement tant qu’il n’est pas levé. Il ne supprime pas le dossier et ne déclenche aucun paiement ou remboursement.</p></div></div>
+    <div class="gov-transaction-grid">
+      {% for item in payments %}{% set held=holds.get(('token_payment',item.id)) %}<article class="gov-transaction"><div class="gov-transaction-title"><span class="gov-pill {{ 'danger' if held and held.status=='held' else 'warn' }}">{{ 'Bloqué' if held and held.status=='held' else item.status }}</span><strong>Paiement de jetons #{{ item.id }}</strong></div><p>{{ item.display_name }} · {{ item.amount_fcfa }} FCFA · {{ item.requested_tokens }} jetons</p>{% if held and held.status=='held' %}<p class="gov-hold-note">Motif : {{ held.reason }}</p>{% endif %}<form method="post" action="{{ url_for('owner_governance_transaction_action') }}" class="gov-hold-form"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="entity_type" value="token_payment"><input type="hidden" name="entity_id" value="{{ item.id }}"><label>Motif<input name="reason" required minlength="4" maxlength="700" placeholder="Motif du contrôle"></label><button class="button {{ 'secondary' if held and held.status=='held' else 'gov-danger-button' }}" name="action" value="{{ 'release' if held and held.status=='held' else 'hold' }}">{{ 'Lever le blocage' if held and held.status=='held' else 'Bloquer' }}</button></form><a href="{{ url_for('owner_commerce') }}#paiements">Ouvrir dans Gestion commerciale →</a></article>{% endfor %}
+      {% for item in cashouts %}{% set held=holds.get(('cashout',item.id)) %}<article class="gov-transaction"><div class="gov-transaction-title"><span class="gov-pill {{ 'danger' if held and held.status=='held' else 'warn' }}">{{ 'Bloqué' if held and held.status=='held' else item.status }}</span><strong>Retrait #{{ item.id }}</strong></div><p>{{ item.display_name }} · {{ item.net_fcfa }} FCFA · {{ item.tokens }} jetons</p>{% if held and held.status=='held' %}<p class="gov-hold-note">Motif : {{ held.reason }}</p>{% endif %}<form method="post" action="{{ url_for('owner_governance_transaction_action') }}" class="gov-hold-form"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="entity_type" value="cashout"><input type="hidden" name="entity_id" value="{{ item.id }}"><label>Motif<input name="reason" required minlength="4" maxlength="700" placeholder="Motif du contrôle"></label><button class="button {{ 'secondary' if held and held.status=='held' else 'gov-danger-button' }}" name="action" value="{{ 'release' if held and held.status=='held' else 'hold' }}">{{ 'Lever le blocage' if held and held.status=='held' else 'Bloquer' }}</button></form><a href="{{ url_for('owner_commerce') }}#retraits">Ouvrir dans Gestion commerciale →</a></article>{% endfor %}
+      {% for item in sessions %}{% set held=holds.get(('tutor_session',item.id)) %}<article class="gov-transaction"><div class="gov-transaction-title"><span class="gov-pill {{ 'danger' if held and held.status=='held' else 'warn' }}">{{ 'Bloqué' if held and held.status=='held' else item.status }}</span><strong>Séance de tutorat #{{ item.id }}</strong></div><p>{{ item.student_name }} → {{ item.tutor_name }} · {{ item.escrow_tokens }} jetons en caisse</p>{% if held and held.status=='held' %}<p class="gov-hold-note">Motif : {{ held.reason }}</p>{% endif %}<form method="post" action="{{ url_for('owner_governance_transaction_action') }}" class="gov-hold-form"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="entity_type" value="tutor_session"><input type="hidden" name="entity_id" value="{{ item.id }}"><label>Motif<input name="reason" required minlength="4" maxlength="700" placeholder="Motif du contrôle"></label><button class="button {{ 'secondary' if held and held.status=='held' else 'gov-danger-button' }}" name="action" value="{{ 'release' if held and held.status=='held' else 'hold' }}">{{ 'Lever le blocage' if held and held.status=='held' else 'Bloquer' }}</button></form><a href="{{ url_for('owner_commerce') }}#sessions">Ouvrir dans Gestion commerciale →</a></article>{% endfor %}
+      {% if not payments and not cashouts and not sessions %}<p class="gov-empty">Aucune transaction en attente. Les opérations finalisées ne sont pas modifiables ici.</p>{% endif %}
+    </div>
+  </section>
+  <section class="gov-panel" id="audit">
+    <div class="gov-heading"><div><span class="gov-kicker">03 · TRAÇABILITÉ</span><h2>Journal de gouvernance</h2><p>Les décisions sensibles restent consultables pour contrôle et reconstitution des incidents.</p></div></div>
+    <div class="gov-audit-list">{% for entry in audit %}<article class="gov-audit-row"><span class="gov-audit-marker"></span><div><strong>{{ entry.action|replace('_',' ')|title }}</strong><p>{{ entry.actor_name }}{% if entry.target_name %} → {{ entry.target_name }}{% endif %} · {{ entry.object_type }}{% if entry.object_id %} #{{ entry.object_id }}{% endif %}</p><small>{{ entry.reason or 'Aucun détail' }}</small></div><time>{{ entry.created_at }}</time></article>{% else %}<p class="gov-empty">Aucune action de gouvernance enregistrée à ce jour.</p>{% endfor %}</div>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}<script>document.querySelectorAll('[data-confirm]').forEach(b=>b.addEventListener('click',e=>{if(!confirm(b.dataset.confirm)){e.preventDefault();}}));</script>{% endblock %}

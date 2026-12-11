@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Surveillance en direct — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">CENTRE DE SUPERVISION</span><h1>Surveillance en direct</h1><p class="muted">Sessions actives, événements récents et signaux opérationnels — sans afficher le contenu des cours ou des conversations privées.</p></div><span class="role-pill">{{ roles[current_user.role] }}</span></div>
+<nav class="admin-console-nav" aria-label="Menu de gestion">
+  <a href="{{ url_for('admin') }}"><span>⌂</span> Vue générale</a>
+  <a class="active" href="{{ url_for('admin_monitoring') }}"><span>◉</span> Surveillance en direct</a>
+  <a href="{{ url_for('community') }}"><span>☷</span> Chat général</a>
+  <a href="{{ url_for('inbox') }}"><span>✉</span> Chat individuel</a>
+  {% if current_user.role=='owner' %}<a href="{{ url_for('community_moderation') }}"><span>⚑</span> Modération</a><a href="{{ url_for('owner_reports') }}"><span>⚠</span> Signalements</a>{% endif %}
+</nav>
+<div class="monitor-topbar"><div class="monitor-state"><span class="pulse"></span><span id="monitor-connection">Connexion au flux…</span></div><div class="monitor-shortcuts"><a href="{{ url_for('admin') }}">⚙ Centre de gestion</a><a href="{{ url_for('export_activity') if current_user.role=='owner' else url_for('admin') }}">⇩ Journal d’activité{% if current_user.role!='owner' %} (propriétaire){% endif %}</a></div></div>
+<section class="monitor-mini-stats" aria-label="Indicateurs en direct">
+  <article class="stat-card"><span class="monitor-stat-label">Comptes</span><strong class="monitor-stat-value" id="m-users">—</strong><span class="monitor-stat-note">Tous statuts</span></article>
+  <article class="stat-card"><span class="monitor-stat-label">En ligne</span><strong class="monitor-stat-value" id="m-online">—</strong><span class="monitor-stat-note">Signal reçu il y a moins de 75 s</span></article>
+  <article class="stat-card"><span class="monitor-stat-label">Messages / 24 h</span><strong class="monitor-stat-value" id="m-messages">—</strong><span class="monitor-stat-note">Général + individuels</span></article>
+  <article class="stat-card"><span class="monitor-stat-label">Alertes à traiter</span><strong class="monitor-stat-value" id="m-alerts">—</strong><span class="monitor-stat-note">Signalements + échecs de connexion</span></article>
+</section>
+<div class="monitor-grid">
+  <section class="monitor-panel"><div class="monitor-panel-head"><div><h2>Personnes actuellement en ligne</h2><p>Statut calculé à partir des derniers signaux du navigateur.</p></div><span class="count-badge" id="online-count">0</span></div>
+    <div class="monitor-search-row"><input id="online-search" type="search" placeholder="Rechercher une personne…" aria-label="Rechercher une personne"><select id="online-role" aria-label="Filtrer par rôle"><option value="">Tous les rôles</option><option value="owner">Propriétaire</option><option value="admin">Administrateur</option><option value="teacher">Tuteur</option><option value="learner">Étudiant</option></select></div>
+    <div class="monitor-table-wrap"><table class="monitor-table"><thead><tr><th>Compte</th><th>Zone du site</th><th>Dernier signal</th></tr></thead><tbody id="online-body"><tr><td colspan="3" class="monitor-empty">Chargement des sessions…</td></tr></tbody></table></div>
+    <p class="monitor-footnote">La présence est indicative : fermeture brutale du navigateur ou réseau instable peut retarder la disparition d'une session. Les pages de messagerie privée sont agrégées sans exposer l'identifiant de conversation.</p>
+  </section>
+  <section class="monitor-panel"><div class="monitor-panel-head"><div><h2>Événements récents</h2><p>Journal d’audit : comptes, actions de gestion et sécurité.</p></div><span class="count-badge" id="event-count">0</span></div>
+    <div class="monitor-search-row"><input id="event-search" type="search" placeholder="Filtrer les événements…" aria-label="Filtrer les événements"><select id="event-type" aria-label="Type d'événement"><option value="">Tous les événements</option><option value="login">Connexions</option><option value="user">Comptes / rôles</option><option value="message">Messagerie</option><option value="page">Navigation</option><option value="fail">Échecs de connexion</option></select></div>
+    <div id="activity-feed"><div class="monitor-empty">Chargement du journal…</div></div>
+    <p class="monitor-footnote">Le journal exclut les mots de passe, jetons et contenus complets des messages. Cette vue affiche les 30 derniers événements ; l’export complet demeure accessible au propriétaire.</p>
+  </section>
+</div>
+<section class="monitor-panel"><div class="monitor-panel-head"><div><h2>État opérationnel</h2><p>Indicateurs calculés côté serveur à chaque rafraîchissement.</p></div><span class="count-badge" id="updated-at">En attente</span></div>
+  <div class="stats-grid admin-stats" style="margin:0">
+    <article class="stat-card"><span>Comptes approuvés</span><strong id="m-approved">—</strong><small>Accès actif au campus</small></article>
+    <article class="stat-card"><span>Inscriptions en attente</span><strong id="m-pending">—</strong><small>À valider</small></article>
+    <article class="stat-card"><span>Cours à examiner</span><strong id="m-courses">—</strong><small>Soumissions pédagogiques</small></article>
+    <article class="stat-card"><span>Échecs de connexion</span><strong id="m-failures">—</strong><small>Dernières 24 heures</small></article>
+    <article class="stat-card"><span>Demandes d’accès aux cours</span><strong id="m-access-requests">—</strong><small>À traiter par le propriétaire</small></article>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const endpoint={{ url_for('admin_monitoring_data')|tojson }};
+  const roleLabels={owner:'Propriétaire',admin:'Administrateur',teacher:'Tuteur',learner:'Étudiant'};
+  const $=id=>document.getElementById(id);
+  let snapshot=null, busy=false;
+  function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+  function formatTime(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+  function elapsed(value){if(!value)return '—';const secs=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));if(secs<60)return 'À l’instant';if(secs<3600)return 'Il y a '+Math.floor(secs/60)+' min';return 'Il y a '+Math.floor(secs/3600)+' h';}
+  function drawOnline(){if(!snapshot)return;const query=$('online-search').value.trim().toLocaleLowerCase('fr-FR');const role=$('online-role').value;const people=snapshot.online_users.filter(u=>(!role||u.role===role)&&(!query||(u.display_name+' '+u.username+' '+(roleLabels[u.role]||u.role)).toLocaleLowerCase('fr-FR').includes(query)));const body=$('online-body');body.replaceChildren();$('online-count').textContent=String(people.length);
+    if(!people.length){body.append(el('tr','',));const row=body.lastChild;const cell=el('td','monitor-empty','Aucune session ne correspond à ce filtre.');cell.colSpan=3;row.append(cell);return;}
+    for(const u of people){const tr=el('tr');const td1=el('td');const person=el('div','monitor-person');person.append(el('span','monitor-avatar',(u.display_name||u.username||'?').trim().slice(0,1).toLocaleUpperCase('fr-FR')));const names=el('div');names.append(el('strong','',u.display_name||u.username),el('small','',roleLabels[u.role]||u.role));person.append(names);td1.append(person);
+      const td2=el('td');td2.append(el('span','presence-badge','En ligne'),el('br'),el('span','monitor-path',u.current_area||'/'));
+      const td3=el('td');td3.append(el('strong','',elapsed(u.last_seen_at)),el('br'),el('small','',formatTime(u.last_seen_at)+' UTC'));tr.append(td1,td2,td3);body.append(tr);}
+  }
+  function eventCategory(a){if(a.action==='page_area_changed')return 'page';if(a.action==='login_failed')return 'fail';if((a.action||'').includes('login'))return 'login';if((a.action||'').includes('message'))return 'message';if((a.object_type||'')==='user'||(a.action||'').includes('user_')||(a.action||'').includes('role'))return 'user';return '';}
+  function drawActivity(){if(!snapshot)return;const query=$('event-search').value.trim().toLocaleLowerCase('fr-FR');const typ=$('event-type').value;const rows=snapshot.activity.filter(a=>(!typ||eventCategory(a)===typ)&&(!query||[a.action,a.object_type,a.details,a.display_name,a.username].join(' ').toLocaleLowerCase('fr-FR').includes(query)));const feed=$('activity-feed');feed.replaceChildren();$('event-count').textContent=String(rows.length);
+    if(!rows.length){feed.append(el('div','monitor-empty','Aucun événement ne correspond à ce filtre.'));return;}
+    for(const a of rows){const item=el('article','monitor-event');const icon=el('div','monitor-event-icon',eventCategory(a)==='fail'?'!':eventCategory(a)==='login'?'↪':eventCategory(a)==='message'?'✉':eventCategory(a)==='user'?'◎':'•');const main=el('div');const actor=a.display_name||a.username||'Système';main.append(el('strong','',(a.action||'Événement').replaceAll('_',' ')+' · '+actor));const detail=[a.object_type,a.object_id?'#'+a.object_id:'',a.details].filter(Boolean).join(' — ');main.append(el('p','',detail||'Aucun détail additionnel dans le journal.'),el('time','',formatTime(a.created_at)+' UTC'));item.append(icon,main);feed.append(item);}
+  }
+  async function refresh(){if(busy)return;busy=true;try{const response=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);snapshot=await response.json();const s=snapshot.stats;$('m-users').textContent=s.users.toLocaleString('fr-FR');$('m-online').textContent=s.online_users.toLocaleString('fr-FR');$('m-messages').textContent=(s.direct_messages_24h+s.community_messages_24h).toLocaleString('fr-FR');$('m-alerts').textContent=(s.open_reports+s.failed_logins_24h).toLocaleString('fr-FR');$('m-approved').textContent=s.approved_users.toLocaleString('fr-FR');$('m-pending').textContent=s.pending_users.toLocaleString('fr-FR');$('m-courses').textContent=s.pending_courses.toLocaleString('fr-FR');$('m-failures').textContent=s.failed_logins_24h.toLocaleString('fr-FR');$('m-access-requests').textContent=s.pending_access_requests.toLocaleString('fr-FR');$('updated-at').textContent='Mis à jour '+formatTime(snapshot.generated_at);$('monitor-connection').textContent='Flux connecté · actualisation toutes les '+snapshot.refresh_seconds+' s';drawOnline();drawActivity();}
+    catch(e){$('monitor-connection').textContent='Flux indisponible — nouvelle tentative automatique';}
+    finally{busy=false;}}
+  ['online-search','online-role'].forEach(id=>$(id).addEventListener('input',drawOnline));['event-search','event-type'].forEach(id=>$(id).addEventListener('input',drawActivity));window.CampusLive?.subscribe(['accounts','presence','chat','commerce','tutoring','moderation','operations','learning','competitions','site'],()=>{if(!document.hidden)refresh()});refresh();setInterval(()=>{if(!document.hidden)refresh();},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+})();
+</script>
+{% endblock %}

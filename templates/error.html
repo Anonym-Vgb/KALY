@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}Erreur {{ code }}{% endblock %}{% block content %}<section class="narrow error-page"><span class="eyebrow">ERREUR {{ code }}</span><h1>Une étape a échoué.</h1><p>{{ message }}</p><a class="button secondary" href="{{ url_for('index') }}">Retour à l’accueil</a></section>{% endblock %}

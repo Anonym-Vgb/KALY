@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10233f">
+  <meta name="color-scheme" content="light dark">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <meta name="description" content="KALYTRON Learning, la plateforme pour apprendre, pratiquer et progresser ensemble.">
+  <style>
+    .campus-live-indicator{display:inline-flex;align-items:center;gap:.42rem;white-space:nowrap;border:1px solid var(--line,#dce4ef);border-radius:999px;padding:.36rem .62rem;font-size:.72rem;font-weight:750;color:var(--muted,#667085);background:var(--surface,#fff)}
+    .campus-live-indicator .live-dot{width:.48rem;height:.48rem;border-radius:50%;background:#d97706;box-shadow:0 0 0 3px #d977061a}
+    .campus-live-indicator.is-live{color:#087443;border-color:#9bd8b4}.campus-live-indicator.is-live .live-dot{background:#16a34a;box-shadow:0 0 0 3px #16a34a22}
+    .campus-live-indicator.is-reconnecting .live-dot{background:#d97706;animation:campus-live-pulse 1.2s infinite}
+    @keyframes campus-live-pulse{50%{opacity:.35}}
+    .campus-live-refresh-banner{position:sticky;top:.5rem;z-index:80;margin:.5rem auto;padding:.75rem 1rem;max-width:1100px;border:1px solid #8bb8f0;border-radius:14px;background:var(--surface,#fff);box-shadow:0 8px 24px #0f172a18;display:flex;align-items:center;justify-content:space-between;gap:.8rem;color:var(--text,#10233f)}
+    .campus-live-refresh-banner button{border:0;border-radius:9px;padding:.5rem .8rem;background:#174ea6;color:white;font-weight:750;cursor:pointer}
+    @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
+  </style>
+  <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1.6.1-ui-dark-contrast-fix1">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
+  <style>
+    .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
+    .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
+    .checklist-answer-buttons,.qcm-options{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.55rem}
+    .checklist-answer-buttons label,.qcm-options label{position:relative;display:inline-flex;align-items:center;gap:.45rem;cursor:pointer}
+    .checklist-answer-buttons input,.qcm-options input{accent-color:#0b8f70}
+    .checklist-answer-buttons span,.qcm-options span{display:inline-flex;border:1px solid var(--line,#dce4ef);border-radius:10px;padding:.55rem .8rem;background:var(--surface,#fff)}
+    .checklist-answer-buttons input:checked+span,.qcm-options input:checked+span{border-color:#0b8f70;box-shadow:0 0 0 2px #0b8f7025}
+    .drag-sort-list{padding-left:0;list-style:none;display:grid;gap:.45rem}
+    .drag-sort-list li{display:flex;align-items:center;gap:.5rem;border:1px solid var(--line,#dce4ef);border-radius:9px;padding:.5rem;background:var(--surface,#fff);cursor:grab}
+    .drag-sort-list li.is-dragging{opacity:.48}.drag-grip{font-size:1.3rem;color:var(--muted,#667085)}.drag-sort-label{flex:1}
+    .inline-check{display:inline-flex;align-items:center;gap:.35rem}.homework-grading-card{border-style:dashed}
+    .announcement-popup-overlay{position:fixed;inset:0;z-index:1200;background:rgba(4,13,28,.72);display:grid;place-items:center;padding:1rem;backdrop-filter:blur(5px)}
+    .announcement-popup{width:min(620px,100%);max-height:82vh;overflow:auto;background:var(--surface,#fff);color:var(--text,#10233f);border:1px solid #6cbcff;border-radius:20px;box-shadow:0 24px 80px #0006;padding:1.4rem}
+    .announcement-popup h2{margin:.25rem 0 .75rem}.announcement-popup-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}.announcement-popup-actions{display:flex;justify-content:flex-end;gap:.6rem;flex-wrap:wrap;margin-top:1.25rem}
+    .toast-announcement{border-left:4px solid #7c3aed}.toast-bot{border-left:4px solid #00c2a8}.toast-owner{border-left:4px solid #f59e0b}.toast-user{border-left:4px solid #3789e8}.toast-session{border-left:4px solid #dc7b28}
+    @media(prefers-reduced-motion:reduce){.drag-sort-list li,.announcement-popup,.toast-item{animation:none!important;transition:none!important}}
+  </style>
+  {% if current_user and current_user.status=='approved' %}
+  <style>html.cn-tab-check body{visibility:hidden!important}</style>
+  <script>
+  document.documentElement.classList.add('cn-tab-check');
+  (async function(){
+    const expected={{ session.get('auth_tab_session','')|tojson }};
+    const loginBase={{ url_for('login',tab_required='1')|tojson }};
+    const login=loginBase+'&next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
+    try{
+      if(!expected || sessionStorage.getItem('cn-tab-session')!==expected){window.location.replace(login);return;}
+      // sessionStorage may be cloned when a browser duplicates a tab. Use a per-document
+      // challenge to detect another live tab holding the same login marker.
+      if('BroadcastChannel' in window){
+        const channel=new BroadcastChannel('campus-numerique-auth-tab');
+        const instance=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+String(Math.random());
+        let occupied=false;
+        channel.onmessage=function(event){
+          const message=event.data||{};
+          if(message.type==='probe'&&message.token===expected&&message.instance!==instance){
+            channel.postMessage({type:'occupied',token:expected,instance:instance,target:message.instance});
+          }else if(message.type==='occupied'&&message.token===expected&&message.target===instance){occupied=true;}
+        };
+        window.__cnAuthTabChannel=channel;
+        channel.postMessage({type:'probe',token:expected,instance:instance});
+        await new Promise(resolve=>setTimeout(resolve,180));
+        if(occupied){channel.close();delete window.__cnAuthTabChannel;window.location.replace(login);return;}
+      }
+      document.documentElement.classList.remove('cn-tab-check');
+    }catch(_){window.location.replace(login);}
+  })();
+  </script>
+  {% endif %}
+</head>
+<body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %} owner-hacker-theme{% endif %}">
+<a class="skip-link" href="#main-content">Aller au contenu principal</a>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('index') }}" aria-label="KALYTRON Learning, accueil">
+    <img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="48" height="48">
+    <span class="brand-wordmark">KALYTRON <b>Learning</b><small>APPRENDRE · MAÎTRISER · ÉVOLUER</small></span>
+  </a>
+  <div class="header-tools">
+    {% if current_user and current_user.status=='approved' %}
+    {% if active_disciplinary_cases %}<a class="header-guide-link" href="{{ url_for('discipline_page') }}">Convocation</a>{% endif %}
+    <button type="button" class="header-back-button" data-global-back title="Revenir à la page précédente" aria-label="Retour à la page précédente">← <span>Retour</span></button>
+    <span class="campus-live-indicator is-reconnecting" id="campus-live-status" role="status" aria-live="polite" title="Mises à jour du campus en direct"><i class="live-dot"></i><span class="live-label">Connexion live…</span></span>
+    <a class="header-guide-link" href="{{ url_for('onboarding_guide') }}" title="Consulter le guide de démarrage">Guide</a>
+    <a class="header-notifications" href="{{ url_for('notifications_page') }}" aria-label="Notifications" title="Notifications">♧<span class="nav-count" id="header-notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
+    <form class="header-logout-form" method="post" action="{{ url_for('logout') }}" aria-label="Déconnexion du compte de gestion">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="owner-logout-button" type="submit" title="Fermer la session">↪ <span>Déconnexion</span></button>
+    </form>
+    {% endif %}
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Activer ou désactiver le mode nuit">☾ <span>Mode nuit</span></button>
+    {% if not current_user or current_user.status!='approved' %}<button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav">☰ <span>Menu</span></button>{% endif %}
+  </div>
+  <nav id="main-nav" aria-label="Navigation principale">
+    {% if current_user and current_user.status=='approved' %}
+      <a class="nav-home" href="{{ url_for('owner_control_center') if current_user.role=='owner' else (url_for('admin') if current_user.role=='admin' else url_for('dashboard')) }}">{{ 'Centre de commandement' if current_user.role=='owner' else ('Console de gestion' if current_user.role=='admin' else 'Accueil') }}</a>
+      {% if current_user.role not in ['owner','admin'] %}
+      <details class="nav-group"><summary>Apprendre <span class="chevron">⌄</span></summary><div class="nav-menu">
+        {% if current_user.role=='learner' %}<a href="{{ url_for('course_access') }}"><span class="nav-menu-icon">＋</span><span><b>Demander l’accès aux cours</b><small>Envoyer ou suivre une demande</small></span></a>{% endif %}
+        <a href="{{ url_for('courses') }}"><span class="nav-menu-icon">▤</span><span><b>Catalogue des cours</b><small>Parcourir les matières</small></span></a>
+        <a href="{{ url_for('my_results') }}"><span class="nav-menu-icon">◷</span><span><b>Mes résultats</b><small>Notes et évaluations</small></span></a>
+        <a href="{{ url_for('assignments') }}"><span class="nav-menu-icon">✓</span><span><b>Devoirs</b><small>Travaux à réaliser</small></span></a>
+        <a href="{{ url_for('progression') }}"><span class="nav-menu-icon">↗</span><span><b>Ma progression</b><small>Suivre mes acquis</small></span></a>
+        <a href="{{ url_for('labs_home') }}"><span class="nav-menu-icon">⌘</span><span><b>Laboratoires</b><small>Apprendre en pratiquant</small></span></a>
+      </div></details>
+      <details class="nav-group"><summary>Communauté <span class="chevron">⌄</span></summary><div class="nav-menu">
+        <a href="{{ url_for('groups_page') }}"><span class="nav-menu-icon">◎</span><span><b>Groupes d’étude</b><small>Travailler ensemble</small></span></a>
+        <a href="{{ url_for('inbox') }}"><span class="nav-menu-icon">✉</span><span><b>Messages</b><small>Conversations privées</small></span><span class="nav-count" id="message-count" {% if not unread_messages %}hidden{% endif %}>{{ unread_messages if unread_messages else '' }}</span></a>
+        <a href="{{ url_for('community') }}"><span class="nav-menu-icon">☷</span><span><b>Forum du campus</b><small>Échanger des idées</small></span></a>
+        <a href="{{ url_for('announcements_page') }}"><span class="nav-menu-icon">📣</span><span><b>Annonces générales</b><small>Informations officielles</small></span></a>
+        <a href="{{ url_for('workspaces_page') }}"><span class="nav-menu-icon">▦</span><span><b>Espaces privés</b><small>Travail encadré avec un tuteur</small></span></a>
+        <a href="{{ url_for('duels') }}"><span class="nav-menu-icon">⚡</span><span><b>Défis & duels</b><small>Se mesurer amicalement</small></span></a>
+        <a href="{{ url_for('competitions') }}"><span class="nav-menu-icon">♜</span><span><b>Compétitions</b><small>Relever des défis</small></span></a>
+        <a href="{{ url_for('subject_rankings') }}"><span class="nav-menu-icon">★</span><span><b>Classements</b><small>Découvrir les progrès</small></span></a>
+      </div></details>
+      <details class="nav-group"><summary>Ressources <span class="chevron">⌄</span></summary><div class="nav-menu">
+        <a href="{{ url_for('media_room') }}"><span class="nav-menu-icon">▣</span><span><b>Médiathèque</b><small>Supports et documents</small></span></a>
+        <a href="{{ url_for('tutors_directory') }}"><span class="nav-menu-icon">♧</span><span><b>Tuteurs</b><small>Trouver un accompagnement</small></span></a>
+        <a href="{{ url_for('public_profile',user_id=current_user.id) }}"><span class="nav-menu-icon">◉</span><span><b>Mon profil</b><small>Gérer mon espace</small></span></a>
+        <a href="{{ url_for('perk_shop') }}"><span class="nav-menu-icon">◇</span><span><b>Récompenses du campus</b><small>Badges et avantages symboliques</small></span></a>
+        <a href="{{ url_for('elections') }}"><span class="nav-menu-icon">▥</span><span><b>Vie du campus</b><small>Élections et participation</small></span></a>
+      </div></details>
+      {% endif %}
+      {% if current_user.role == 'teacher' %}
+      <details class="nav-group"><summary>Enseigner <span class="chevron">⌄</span></summary><div class="nav-menu">
+        <a href="{{ url_for('my_courses') }}"><span class="nav-menu-icon">▤</span><span><b>Mes cours</b><small>Gérer mes contenus</small></span></a>
+        <a href="{{ url_for('create_course') }}"><span class="nav-menu-icon">＋</span><span><b>Créer un cours</b><small>Préparer une leçon</small></span></a>
+        <a href="{{ url_for('tutor_profile') }}"><span class="nav-menu-icon">♧</span><span><b>Profil tuteur</b><small>Présenter mon expertise</small></span></a>
+        {% if current_user.role=='teacher' %}<a href="{{ url_for('wallet') if commercial_mode else url_for('token_requests') }}"><span class="nav-menu-icon">◇</span><span><b>{{ 'Portefeuille' if commercial_mode else 'Mes jetons' }}</b><small>{{ 'Transactions et conversions' if commercial_mode else 'Demander une attribution' }}</small></span></a>{% endif %}
+      </div></details>
+      {% endif %}
+      {% if current_user.role in ['owner','admin'] %}
+      <details class="nav-group"><summary>Gestion <span class="chevron">⌄</span></summary><div class="nav-menu nav-menu-right">
+        <a href="{{ url_for('owner_control_center') if current_user.role=='owner' else url_for('admin') }}"><span class="nav-menu-icon">⚙</span><span><b>{{ 'Centre de commandement' if current_user.role=='owner' else 'Administration' }}</b><small>Contrôle, opérations et validations</small></span></a>
+        {% if current_user.role=='owner' %}<a href="{{ url_for('owner_retention') }}"><span class="nav-menu-icon">↗</span><span><b>Fidélisation & activité</b><small>Activation, apprentissage et retours</small></span></a>{% endif %}
+        {% if current_user.role=='owner' %}<a href="{{ url_for('owner_support_tickets') }}"><span class="nav-menu-icon">?</span><span><b>Centre d’assistance</b><small>Répondre aux demandes d’aide</small></span></a>{% endif %}
+        {% if admin_has_permission('view_monitoring') %}<a href="{{ url_for('admin_monitoring') }}"><span class="nav-menu-icon">◉</span><span><b>Surveillance en direct</b><small>Sessions, activité et alertes</small></span></a>{% endif %}
+        <a href="{{ url_for('community') }}"><span class="nav-menu-icon">☷</span><span><b>Chat général</b><small>Échanges de la communauté</small></span></a>
+        <a href="{{ url_for('announcements_page') }}"><span class="nav-menu-icon">📣</span><span><b>Annonces générales</b><small>Publier ou lire les annonces</small></span></a>
+        {% if current_user.role=='owner' or admin_has_permission('manage_workspaces') %}<a href="{{ url_for('workspaces_page') }}"><span class="nav-menu-icon">▦</span><span><b>Espaces de travail</b><small>Superviser les salons actifs</small></span></a>{% endif %}
+        <a href="{{ url_for('inbox') }}"><span class="nav-menu-icon">✉</span><span><b>Messages individuels</b><small>Conversations privées</small></span></a>
+        {% if admin_has_permission('manage_tutor_profiles') %}<a href="{{ url_for('admin_tutor_profiles') }}"><span class="nav-menu-icon">♧</span><span><b>Profils de tuteurs</b><small>Valider les profils soumis</small></span></a>{% endif %}{% if current_user.role=='owner' %}<a href="{{ url_for('owner_content_moderation') }}"><span class="nav-menu-icon">▣</span><span><b>Modération des contenus</b><small>Qualité du campus</small></span></a><a href="{{ url_for('owner_media_review') }}"><span class="nav-menu-icon">▣</span><span><b>Vérification photos & vidéos</b><small>Contrôler et certifier les médias</small></span></a><a href="{{ url_for('owner_bot_settings') }}"><span class="nav-menu-icon">✦</span><span><b>Paramètres de Bot Campus</b><small>Règles, notifications et automatisations</small></span></a><a href="{{ url_for('owner_reports') }}"><span class="nav-menu-icon">⚑</span><span><b>Signalements</b><small>Examiner les alertes</small></span></a><a href="{{ url_for('owner_judgment') }}"><span class="nav-menu-icon">⚖</span><span><b>Jugement & convocations</b><small>Dossiers à partir de 5 signalements</small></span></a><a href="{{ url_for('owner_commerce') }}"><span class="nav-menu-icon">¤</span><span><b>Gestion commerciale</b><small>Mode, paiements, caisse et frais</small></span></a><a href="{{ url_for('owner_commerce_tracking') }}"><span class="nav-menu-icon">⇄</span><span><b>Suivi des transactions</b><small>Élèves, tuteurs, séances et règlements</small></span></a><a href="{{ url_for('owner_complaints') }}"><span class="nav-menu-icon">⚑</span><span><b>Réclamations</b><small>Traiter les dossiers confidentiels</small></span></a><a href="{{ url_for('owner_tutor_documents') }}"><span class="nav-menu-icon">▣</span><span><b>Dossiers tuteurs</b><small>Diplômes et pièces privées</small></span></a><a href="{{ url_for('bulk_tools') }}"><span class="nav-menu-icon">☷</span><span><b>Actions groupées</b><small>Outils de gestion</small></span></a>{% endif %}
+      </div></details>
+      {% endif %}
+      {% if current_user.role=='owner' %}<a href="{{ url_for('owner_commerce') }}">Gestion commerciale</a><a href="{{ url_for('owner_bot_settings') }}">Bot Campus</a><a href="{{ url_for('owner_complaints') }}">Réclamations</a>
+      {% elif current_user.role in ['learner','teacher'] %}
+        <a href="{{ url_for('complaints_page') }}">Réclamations</a>
+        {% if current_user.role=='learner' %}<a href="{{ url_for('course_access') }}">Demander des cours</a>{% endif %}
+        {% if commercial_mode %}<a href="{{ url_for('wallet') }}">Portefeuille · {{ current_user.token_balance }}</a><a href="{{ url_for('marketplace') }}">Boutique</a><a href="{{ url_for('tutor_market_requests') }}">Marché du tutorat</a><a href="{{ url_for('tutor_subscriptions') }}">Programmes mensuels</a><a href="{{ url_for('tutor_sessions') }}">Sessions de tutorat</a>{% endif %}
+        {% if current_user.role=='teacher' and commercial_mode %}<a href="{{ url_for('tutor_offers') }}">Mes tarifs</a>{% endif %}
+      {% endif %}
+      <details class="nav-group nav-account"><summary><span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span><span class="account-label">Mon espace</span><span class="chevron">⌄</span></summary><div class="nav-menu nav-menu-right account-menu"><div class="nav-account-intro"><b>{{ current_user.display_name }}</b><small>{{ roles[current_user.role] }}</small></div><a href="{{ url_for('public_profile',user_id=current_user.id) }}"><span class="nav-menu-icon">◉</span><span><b>Voir mon profil</b><small>Informations personnelles</small></span></a><form class="nav-logout" method="post" action="{{ url_for('logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link-button" type="submit">↪ &nbsp; Se déconnecter</button></form></div></details>
+      <a class="nav-notifications" href="{{ url_for('notifications_page') }}" aria-label="Notifications" title="Notifications">♧<span class="nav-count" id="notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
+    {% else %}
+      <a href="{{ url_for('index') }}#fonctionnalites">Découvrir</a>
+      <a href="{{ url_for('login') }}">Connexion</a>
+      <a href="{{ url_for('track_registration') }}">Suivre ma demande</a>
+      <a class="nav-cta" href="{{ url_for('register') }}">Rejoindre le campus <span>↗</span></a>
+    {% endif %}
+  </nav>
+</header>
+{% if current_user and current_user.status=='approved' %}
+<div class="app-shell">
+  <aside class="app-sidebar" aria-label="Menu principal du campus">
+    <div class="sidebar-account"><span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span><span><b>{{ current_user.display_name }}</b><small>{{ roles[current_user.role] }}</small></span></div>
+    {% if current_user.role=='owner' %}
+    <nav class="sidebar-nav owner-sidebar-nav">
+      <span class="sidebar-section-label">CENTRE DE COMMANDEMENT</span>
+      <a class="sidebar-link {% if request.endpoint=='owner_control_center' %}active{% endif %}" href="{{ url_for('owner_control_center') }}"><span>◈</span><b>Centre de commandement</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_retention' %}active{% endif %}" href="{{ url_for('owner_retention') }}"><span>↗</span><b>Fidélisation & activité</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['owner_support_tickets','owner_support_update'] %}active{% endif %}" href="{{ url_for('owner_support_tickets') }}"><span>?</span><b>Centre d’assistance</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_advanced_console' %}active{% endif %}" href="{{ url_for('owner_advanced_console') }}"><span>⚙</span><b>Outils avancés</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_governance' %}active{% endif %}" href="{{ url_for('owner_governance') }}"><span>⛨</span><b>Gouvernance & sécurité</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_system_check' %}active{% endif %}" href="{{ url_for('owner_system_check') }}"><span>⌁</span><b>Diagnostic système</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_operations' %}active{% endif %}" href="{{ url_for('owner_operations') }}"><span>▥</span><b>Pilotage & rapports</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_security' %}active{% endif %}" href="{{ url_for('owner_security') }}"><span>⛨</span><b>Sécurité du propriétaire</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_system_control' %}active{% endif %}" href="{{ url_for('owner_system_control') }}"><span>⏻</span><b>Contrôles d’urgence</b></a>
+      <a class="sidebar-link {% if request.endpoint=='admin_monitoring' %}active{% endif %}" href="{{ url_for('admin_monitoring') }}"><span>◉</span><b>Supervision détaillée</b><span class="sidebar-live-dot"></span></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_live_surveillance' %}active{% endif %}" href="{{ url_for('owner_live_surveillance') }}"><span>▣</span><b>Supervision appels en direct</b><span class="sidebar-live-dot"></span></a>
+      <span class="sidebar-section-label">FINANCES & RESSOURCES</span>
+      <a class="sidebar-link {% if request.endpoint=='owner_commerce' %}active{% endif %}" href="{{ url_for('owner_commerce') }}"><span>¤</span><b>Finances & paiements</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_commerce_tracking' %}active{% endif %}" href="{{ url_for('owner_commerce_tracking') }}"><span>⇄</span><b>Suivi élève–tuteur</b></a>
+      <a class="sidebar-link" href="{{ url_for('owner_advanced_console') }}#soumissions"><span>▤</span><b>Cours à valider</b></a>
+      <a class="sidebar-link" href="{{ url_for('owner_commerce') }}#acces-cours"><span>＋</span><b>Demandes d’accès aux cours</b></a>
+      <a class="sidebar-link" href="{{ url_for('admin_enrollments') }}"><span>🔑</span><b>Accès accordés</b></a>
+      <a class="sidebar-link" href="{{ url_for('admin_tutor_profiles') }}"><span>♧</span><b>Profils tuteurs</b></a>
+      <a class="sidebar-link" href="{{ url_for('admin_group_requests') }}"><span>◎</span><b>Demandes de groupes</b></a>
+      <span class="sidebar-section-label">CONFIANCE & MODÉRATION</span>
+      <a class="sidebar-link {% if request.endpoint=='owner_media_review' %}active{% endif %}" href="{{ url_for('owner_media_review') }}"><span>▣</span><b>Certification des médias</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_content_moderation' %}active{% endif %}" href="{{ url_for('owner_content_moderation') }}"><span>▤</span><b>Modération des contenus</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_reports' %}active{% endif %}" href="{{ url_for('owner_reports') }}"><span>⚑</span><b>Signalements</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_complaints' %}active{% endif %}" href="{{ url_for('owner_complaints') }}"><span>☷</span><b>Réclamations</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_judgment' %}active{% endif %}" href="{{ url_for('owner_judgment') }}"><span>⚖</span><b>Jugement & convocations</b></a>
+      <a class="sidebar-link {% if request.endpoint=='owner_tutor_documents' %}active{% endif %}" href="{{ url_for('owner_tutor_documents') }}"><span>▧</span><b>Dossiers tuteurs</b></a>
+      <span class="sidebar-section-label">BOTS & COMMUNAUTÉ</span>
+      <a class="sidebar-link {% if request.endpoint=='owner_bot_settings' %}active{% endif %}" href="{{ url_for('owner_bot_settings') }}"><span>✦</span><b>Bot Campus · Réglages</b></a>
+      <a class="sidebar-link {% if request.endpoint=='community' %}active{% endif %}" href="{{ url_for('community') }}"><span>☷</span><b>Chat général</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['inbox','direct_chat'] %}active{% endif %}" href="{{ url_for('inbox') }}"><span>✉</span><b>Chat individuel</b></a>
+      <a class="sidebar-link {% if request.endpoint=='announcements_page' %}active{% endif %}" href="{{ url_for('announcements_page') }}"><span>📣</span><b>Annonces officielles</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['workspaces_page','workspace_detail'] %}active{% endif %}" href="{{ url_for('workspaces_page') }}"><span>▦</span><b>Salons de travail</b></a>
+      <a class="sidebar-link {% if request.endpoint=='competitions' %}active{% endif %}" href="{{ url_for('competitions') }}"><span>♜</span><b>Compétitions</b></a>
+      <a class="sidebar-link {% if request.endpoint=='duels' %}active{% endif %}" href="{{ url_for('duels') }}"><span>⚡</span><b>Duels</b></a>
+      <a class="sidebar-link" href="{{ url_for('bulk_tools') }}"><span>☷</span><b>Actions groupées</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['help_center','help_ticket_reply','help_ticket_close'] %}active{% endif %}" href="{{ url_for('help_center') }}"><span>?</span><b>Centre d’aide</b></a>
+      <span class="sidebar-section-label">MON COMPTE</span>
+      <a class="sidebar-link {% if request.endpoint=='public_profile' %}active{% endif %}" href="{{ url_for('public_profile',user_id=current_user.id) }}"><span>◉</span><b>Mon profil</b></a>
+      <a class="sidebar-link {% if request.endpoint=='notifications_page' %}active{% endif %}" href="{{ url_for('notifications_page') }}"><span>♧</span><b>Notifications</b><span class="sidebar-count" id="sidebar-notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
+    </nav>
+    {% else %}
+    <nav class="sidebar-nav">
+      <span class="sidebar-section-label">ESPACE</span>
+      <a class="sidebar-link {% if request.endpoint in ['dashboard','admin','owner_control_center'] %}active{% endif %}" href="{{ url_for('owner_control_center') if current_user.role=='owner' else (url_for('admin') if current_user.role=='admin' else url_for('dashboard')) }}"><span>⌂</span><b>{{ 'Centre de commandement' if current_user.role=='owner' else ('Console de gestion' if current_user.role=='admin' else 'Tableau de bord') }}</b></a>
+      {% if current_user.role not in ['owner','admin'] %}
+      <span class="sidebar-section-label">APPRENDRE</span>
+      <a class="sidebar-link {% if request.endpoint in ['courses','course_detail','lesson','my_courses'] %}active{% endif %}" href="{{ url_for('courses') }}"><span>▤</span><b>Cours</b></a>
+      {% if current_user.role=='learner' %}<a class="sidebar-link {% if request.endpoint=='course_access' %}active{% endif %}" href="{{ url_for('course_access') }}"><span>＋</span><b>Demander l’accès aux cours</b></a>{% endif %}
+      <a class="sidebar-link {% if request.endpoint in ['my_results','quiz_results','attempt_result'] %}active{% endif %}" href="{{ url_for('my_results') }}"><span>◷</span><b>Mes résultats</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['assignments','assignment_submissions'] %}active{% endif %}" href="{{ url_for('assignments') }}"><span>✓</span><b>Devoirs</b></a>
+      <a class="sidebar-link {% if request.endpoint=='progression' %}active{% endif %}" href="{{ url_for('progression') }}"><span>↗</span><b>Progression</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['labs_home','mathematics_lab','physics_lab','python_lab'] %}active{% endif %}" href="{{ url_for('labs_home') }}"><span>⌘</span><b>Laboratoires</b></a>
+      {% if current_user.role=='teacher' %}<a class="sidebar-link {% if request.endpoint in ['create_course','edit_course'] %}active{% endif %}" href="{{ url_for('my_courses') }}"><span>✎</span><b>Mes cours à gérer</b></a><a class="sidebar-link" href="{{ url_for('wallet') if commercial_mode else url_for('token_requests') }}"><span>◇</span><b>{{ 'Portefeuille' if commercial_mode else 'Mes jetons' }}</b></a>{% endif %}
+      <span class="sidebar-section-label">COMMUNAUTÉ</span>
+      {% else %}
+      <span class="sidebar-section-label">SUPERVISION</span>
+      {% if admin_has_permission('view_monitoring') %}<a class="sidebar-link {% if request.endpoint=='admin_monitoring' %}active{% endif %}" href="{{ url_for('admin_monitoring') }}"><span>◉</span><b>Surveillance</b><span class="sidebar-live-dot"></span></a>{% endif %}
+      {% if current_user.role=='owner' %}<a class="sidebar-link" href="{{ url_for('owner_advanced_console') }}#admin-permissions"><span>♙</span><b>Autorisations admin</b></a>{% endif %}
+      {% endif %}
+      <a class="sidebar-link {% if request.endpoint=='community' %}active{% endif %}" href="{{ url_for('community') }}"><span>☷</span><b>Chat général</b></a>
+      <a class="sidebar-link {% if request.endpoint in ['inbox','direct_chat'] %}active{% endif %}" href="{{ url_for('inbox') }}"><span>✉</span><b>Chat individuel</b><span class="sidebar-count" id="sidebar-chat-count" {% if not unread_messages %}hidden{% endif %}>{{ unread_messages if unread_messages else '' }}</span></a>
+      <a class="sidebar-link {% if request.endpoint=='announcements_page' %}active{% endif %}" href="{{ url_for('announcements_page') }}"><span>📣</span><b>Annonces générales</b></a>
+      {% if current_user.role not in ['owner','admin'] or current_user.role=='owner' or admin_has_permission('manage_workspaces') %}<a class="sidebar-link {% if request.endpoint in ['workspaces_page','workspace_detail'] %}active{% endif %}" href="{{ url_for('workspaces_page') }}"><span>▦</span><b>Espaces de travail</b></a>{% endif %}
+      {% if current_user.role not in ['owner','admin'] %}
+      <a class="sidebar-link {% if request.endpoint in ['groups_page','group_detail'] %}active{% endif %}" href="{{ url_for('groups_page') }}"><span>◎</span><b>Groupes d’étude</b></a>
+      <a class="sidebar-link {% if request.endpoint=='media_room' %}active{% endif %}" href="{{ url_for('media_room') }}"><span>▣</span><b>Médiathèque</b></a>
+      <a class="sidebar-link" href="{{ url_for('tutors_directory') }}"><span>♧</span><b>Tuteurs</b></a>
+      {% if commercial_mode and current_user.role in ['learner','teacher'] %}<a class="sidebar-link {% if request.endpoint=='tutor_market_requests' %}active{% endif %}" href="{{ url_for('tutor_market_requests') }}"><span>⇄</span><b>Marché du tutorat</b></a><a class="sidebar-link {% if request.endpoint=='tutor_subscriptions' %}active{% endif %}" href="{{ url_for('tutor_subscriptions') }}"><span>↻</span><b>Programmes mensuels</b></a>{% endif %}
+      <a class="sidebar-link" href="{{ url_for('perk_shop') }}"><span>◇</span><b>Récompenses</b></a>
+      <a class="sidebar-link" href="{{ url_for('elections') }}"><span>▥</span><b>Vie du campus</b></a>
+      {% else %}
+      <span class="sidebar-section-label">ADMINISTRATION</span>
+      <a class="sidebar-link {% if request.endpoint in ['admin','owner_advanced_console'] %}active{% endif %}" href="{{ url_for('owner_advanced_console') if current_user.role=='owner' else url_for('admin') }}"><span>⚙</span><b>Outils avancés de gestion</b></a>
+      {% if admin_has_permission('review_courses') or admin_has_permission('manage_courses') %}<a class="sidebar-link" href="{{ url_for('owner_advanced_console') if current_user.role=='owner' else url_for('admin') }}#soumissions"><span>▤</span><b>Gestion des cours</b></a>{% endif %}
+      {% if admin_has_permission('manage_groups') %}<a class="sidebar-link" href="{{ url_for('admin_group_requests') }}"><span>◎</span><b>Demandes de groupes</b></a>{% endif %}
+      {% if admin_has_permission('manage_enrollments') %}<a class="sidebar-link" href="{{ url_for('admin_enrollments') }}"><span>🔑</span><b>Accès aux cours</b></a>{% endif %}
+      {% if admin_has_permission('manage_assignments') %}<a class="sidebar-link {% if request.endpoint in ['assignment_new','assignment_submissions','assignment_grade'] %}active{% endif %}" href="{{ url_for('assignment_new') }}"><span>✓</span><b>Créer des devoirs</b></a>{% endif %}
+      {% if admin_has_permission('manage_competitions') %}<a class="sidebar-link {% if request.endpoint in ['competitions','manage_competition','competition_grade'] %}active{% endif %}" href="{{ url_for('competitions') }}"><span>🏆</span><b>Compétitions</b></a>{% endif %}
+      {% if admin_has_permission('manage_resources') %}<a class="sidebar-link {% if request.endpoint in ['media_room','media_new'] %}active{% endif %}" href="{{ url_for('media_room') }}"><span>▣</span><b>Ressources et médias</b></a>{% endif %}
+      {% if admin_has_permission('manage_tutor_profiles') %}<a class="sidebar-link" href="{{ url_for('admin_tutor_profiles') }}"><span>♧</span><b>Profils de tuteurs</b></a>{% endif %}{% if admin_has_permission('moderate_community') %}<a class="sidebar-link" href="{{ url_for('community_moderation') }}"><span>⚖</span><b>Modération communautaire</b></a>{% endif %}{% if current_user.role=='owner' %}<a class="sidebar-link {% if request.endpoint=='owner_media_review' %}active{% endif %}" href="{{ url_for('owner_media_review') }}"><span>▣</span><b>Certification des médias</b></a><a class="sidebar-link {% if request.endpoint in ['owner_bot_settings','owner_bot_run_media_validation'] %}active{% endif %}" href="{{ url_for('owner_bot_settings') }}"><span>✦</span><b>Bot Campus · Paramètres</b></a><a class="sidebar-link" href="{{ url_for('owner_reports') }}"><span>⚑</span><b>Signalements</b></a><a class="sidebar-link" href="{{ url_for('owner_judgment') }}"><span>⚖</span><b>Jugement & convocations</b></a><a class="sidebar-link" href="{{ url_for('bulk_tools') }}"><span>☷</span><b>Actions groupées</b></a>{% endif %}
+      {% endif %}
+      <a class="sidebar-link {% if request.endpoint in ['help_center','help_ticket_reply','help_ticket_close'] %}active{% endif %}" href="{{ url_for('help_center') }}"><span>?</span><b>Centre d’aide</b></a>
+      <span class="sidebar-section-label">MON COMPTE</span>
+      <a class="sidebar-link {% if request.endpoint=='public_profile' %}active{% endif %}" href="{{ url_for('public_profile',user_id=current_user.id) }}"><span>◉</span><b>Mon profil</b></a>
+      <a class="sidebar-link {% if request.endpoint=='notifications_page' %}active{% endif %}" href="{{ url_for('notifications_page') }}"><span>♧</span><b>Notifications</b><span class="sidebar-count" id="sidebar-notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
+      {% if current_user.role=='owner' %}<a class="sidebar-link {% if request.endpoint=='owner_commerce' %}active{% endif %}" href="{{ url_for('owner_commerce') }}"><span>¤</span><b>Gestion commerciale</b></a><a class="sidebar-link {% if request.endpoint=='owner_bot_settings' %}active{% endif %}" href="{{ url_for('owner_bot_settings') }}"><span>✦</span><b>Paramètres du bot</b></a><a class="sidebar-link" href="{{ url_for('owner_complaints') }}"><span>⚑</span><b>Réclamations</b></a><a class="sidebar-link" href="{{ url_for('owner_tutor_documents') }}"><span>▣</span><b>Dossiers tuteurs</b></a>
+      {% elif current_user.role in ['learner','teacher'] %}<a class="sidebar-link" href="{{ url_for('complaints_page') }}"><span>⚑</span><b>Réclamations</b></a>{% if current_user.role=='learner' %}<a class="sidebar-link" href="{{ url_for('course_access') }}"><span>▤</span><b>Demander des cours</b></a>{% endif %}{% if commercial_mode %}<a class="sidebar-link" href="{{ url_for('wallet') }}"><span>¤</span><b>Portefeuille · {{ current_user.token_balance }}</b></a><a class="sidebar-link" href="{{ url_for('marketplace') }}"><span>▣</span><b>Boutique & tuteurs</b></a><a class="sidebar-link" href="{{ url_for('tutor_subscriptions') }}"><span>↻</span><b>Programmes mensuels</b></a><a class="sidebar-link" href="{{ url_for('tutor_sessions') }}"><span>◷</span><b>Suivi des sessions</b></a>{% if current_user.role=='teacher' %}<a class="sidebar-link" href="{{ url_for('tutor_offers') }}"><span>¤</span><b>Mes offres et tarifs</b></a>{% endif %}{% endif %}{% endif %}
+    </nav>
+    {% endif %}
+    <div class="sidebar-footer"><span class="online-indicator"></span> Session sécurisée</div>
+  </aside>
+  <main class="container app-main" id="main-content" tabindex="-1">
+{% else %}
+<main class="container" id="main-content" tabindex="-1">
+{% endif %}
+  {% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack" role="status">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% if current_user and current_user.status=='approved' %}</div>{% endif %}
+{% if show_onboarding and onboarding_guide %}
+<div class="onboarding-backdrop" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+  <section class="onboarding-dialog">
+    <div class="onboarding-head"><span class="eyebrow">{{ onboarding_guide.eyebrow }}</span><span class="onboarding-step-count">PREMIÈRE VISITE</span></div>
+    <h2 id="onboarding-title">{{ onboarding_guide.title }}</h2><p class="onboarding-intro">{{ onboarding_guide.intro }}</p>
+    <div class="onboarding-step-grid">{% for step in onboarding_guide.steps %}<article class="onboarding-step"><span class="onboarding-step-index">{{ '%02d'|format(loop.index) }}</span><h3>{{ step.title }}</h3><p>{{ step.body }}</p><a data-complete-onboarding href="{{ step.url }}">{{ step.action }} ↗</a></article>{% endfor %}</div>
+    <div class="onboarding-actions"><a class="button secondary" href="{{ url_for('onboarding_guide') }}">Consulter le guide plus tard</a><form method="post" action="{{ url_for('onboarding_complete') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button primary" type="submit">J’ai compris, commencer</button></form></div>
+    <p class="onboarding-footnote">Tu pourras rouvrir ce guide à tout moment avec le lien « Guide » en haut de l’écran.</p>
+  </section>
+</div>
+{% endif %}
+{% if current_user and current_user.status=='approved' and current_user.role=='owner' %}
+<aside class="owner-surveillance" id="owner-surveillance" aria-label="Radar opérationnel du campus">
+  <div class="owner-surveillance-head">
+    <span class="owner-surveillance-signal"><i></i></span>
+    <button type="button" class="owner-surveillance-title" id="owner-surveillance-toggle" aria-expanded="true" aria-controls="owner-surveillance-body"><b>RADAR CAMPUS</b><small id="owner-surveillance-status">Initialisation du flux…</small></button>
+    <span class="owner-surveillance-head-live">LIVE</span>
+    <button type="button" class="owner-surveillance-collapse" id="owner-surveillance-collapse" aria-label="Réduire le radar" title="Réduire">−</button>
+  </div>
+  <div class="owner-surveillance-body" id="owner-surveillance-body">
+    <div class="owner-surveillance-stats"><div><small>EN LIGNE</small><b id="owner-surveillance-online">—</b></div><div><small>ACTIONS</small><b id="owner-surveillance-actions">—</b></div><div><small>APPELS</small><b id="owner-surveillance-calls">—</b></div></div>
+    <div class="owner-radar-tools"><label class="owner-radar-search-label" for="owner-radar-search">Filtrer le flux</label><input id="owner-radar-search" type="search" placeholder="Compte, cours, action…" autocomplete="off"><div class="owner-radar-tool-actions"><button type="button" id="owner-radar-refresh">Actualiser maintenant</button><button type="button" id="owner-radar-pause" aria-pressed="false">Suspendre le flux</button></div><small id="owner-radar-updated" aria-live="polite">En attente de données…</small></div>
+    <div class="owner-surveillance-zones" id="owner-surveillance-zones"><small>Chargement des zones actives…</small></div>
+    <div class="owner-surveillance-events-label"><span>FLUX OPÉRATIONNEL</span><span id="owner-surveillance-clock">—</span></div>
+    <div class="owner-surveillance-events" id="owner-surveillance-events"><small>Connexion au journal…</small></div>
+    <div class="owner-surveillance-foot"><i></i> Métadonnées d’activité uniquement · aucune conversation ni vidéo capturée</div>
+    <a href="{{ url_for('owner_control_center') }}" class="owner-surveillance-open">Ouvrir le centre de commandement ↗</a>
+  </div>
+</aside>
+{% endif %}
+<div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
+<footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre. Créer. Évoluer.</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>La plateforme pour apprendre, créer et progresser.</span></div></footer>
+<script>
+(function(){
+ const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');
+ {% if current_user and current_user.status=='approved' %}
+ const activeTabToken={{ session.get('auth_tab_session','')|tojson }};
+ const tabLoginUrl={{ url_for('login',tab_required='1')|tojson }};
+ const baseFetch=window.fetch.bind(window);
+ window.__campusMutationPendingCount=0;window.__campusLastMutationAt=0;
+ window.fetch=function(input,init){
+   const opts=Object.assign({},init||{});
+   let target='',method=String(opts.method||(input instanceof Request?input.method:'GET')).toUpperCase();try{target=new URL(input instanceof Request?input.url:input,window.location.href).origin;}catch(_){}
+   const mutating=target===window.location.origin&&['POST','PUT','PATCH','DELETE'].includes(method);
+   if(target===window.location.origin){const headers=new Headers(opts.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Tab-Session',activeTabToken);opts.headers=headers;}
+   if(mutating){window.__campusMutationPendingCount++;window.__campusLastMutationAt=Date.now();}
+   return baseFetch(input,opts).then(response=>{
+     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)window.location.replace(tabLoginUrl);}).catch(()=>{});}
+     return response;
+   }).finally(()=>{if(mutating){window.__campusMutationPendingCount=Math.max(0,window.__campusMutationPendingCount-1);window.__campusLastMutationAt=Date.now();}});
+ };
+ function attachTabToken(anchor){
+   if(!anchor||!anchor.href||anchor.getAttribute('href')?.startsWith('#')||!activeTabToken)return;
+   if(anchor.hasAttribute('download')||(anchor.target&&anchor.target.toLowerCase()!=='_self'))return;
+   if((anchor.rel||'').split(/\s+/).includes('external'))return;
+   try{const u=new URL(anchor.href,window.location.href);if(u.origin!==window.location.origin||u.pathname.startsWith('/static/'))return;u.searchParams.set('tab_session',activeTabToken);anchor.href=u.pathname+u.search+u.hash;}catch(_){}
+ }
+ // Bind only ordinary same-tab clicks. Do not attach the current tab marker to
+ // Ctrl/Cmd-click, middle-click, context-menu links, downloads or target=_blank.
+ // A newly opened tab must authenticate independently instead of inheriting the marker.
+ document.addEventListener('click',event=>{
+   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const anchor=event.target.closest&&event.target.closest('a[href]');
+   if(anchor)attachTabToken(anchor);
+ },true);
+ document.addEventListener('submit',event=>{
+   const form=event.target;if(!(form instanceof HTMLFormElement)||!activeTabToken)return;
+   if(form.target&&form.target.toLowerCase()!=='_self')return;
+   try{const action=new URL(form.action||window.location.href,window.location.href);if(action.origin!==window.location.origin)return;}catch(_){return;}
+   const isGet=String(form.method||'get').toLowerCase()==='get';const name=isGet?'tab_session':'_tab_session';
+   let field=form.querySelector('input[name="'+name+'"]');if(!field){field=document.createElement('input');field.type='hidden';field.name=name;form.append(field);}field.value=activeTabToken;
+ },true);
+ navigator.serviceWorker?.addEventListener('message',event=>{
+   const message=event.data;if(!message||message.type!=='campus-navigate'||typeof message.url!=='string')return;
+   try{const u=new URL(message.url,window.location.origin);if(u.origin!==window.location.origin)return;u.searchParams.set('tab_session',activeTabToken);window.location.assign(u.pathname+u.search+u.hash);}catch(_){}
+ });
+ // Shared server-push stream. Events contain only a category, never message/media content.
+ const liveUrl={{ url_for('live_events_stream', tab_session=session.get('auth_tab_session',''))|tojson }};
+ const liveStatus=document.getElementById('campus-live-status');
+ const liveListeners=new Set();
+ const updateLiveStatus=(state,label)=>{if(!liveStatus)return;liveStatus.classList.toggle('is-live',state==='live');liveStatus.classList.toggle('is-reconnecting',state!=='live');liveStatus.querySelector('.live-label')?.replaceChildren(document.createTextNode(label));liveStatus.title=state==='live'?'Mises à jour instantanées actives':'La connexion live se reconnecte automatiquement';};
+ let liveSource=null;
+ try{
+   liveSource=new EventSource(liveUrl,{withCredentials:true});
+   liveSource.addEventListener('open',()=>updateLiveStatus('live','Live'));
+   liveSource.addEventListener('ready',()=>updateLiveStatus('live','Live'));
+   liveSource.addEventListener('change',event=>{let data={topic:'site'};try{data=JSON.parse(event.data)||data;}catch(_){};window.dispatchEvent(new CustomEvent('campus:live-change',{detail:data}));for(const item of Array.from(liveListeners)){try{if(item.topics==='*'||item.topics.includes(data.topic))item.callback(data);}catch(e){console.warn('Campus live subscriber error',e);}}});
+   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session…');window.location.replace(tabLoginUrl);});
+   liveSource.addEventListener('error',()=>updateLiveStatus('reconnecting','Reconnexion…'));
+ }catch(error){updateLiveStatus('reconnecting','Polling secours');}
+ window.CampusLive={
+   get connected(){return !!liveSource&&liveSource.readyState===EventSource.OPEN;},
+   subscribe(topics,callback){const item={topics:topics==='*'?'*':(Array.isArray(topics)?topics:[topics]),callback};liveListeners.add(item);return()=>liveListeners.delete(item);},
+   close(){liveSource?.close();liveSource=null;updateLiveStatus('reconnecting','Hors ligne');}
+ };
+ // Live updates must not yank the user to the top or discard an in-progress form.
+ // Page-specific widgets refresh their own data over CampusLive; server-rendered sections
+ // display a non-blocking refresh banner instead of forcing a full navigation.
+ document.addEventListener('input',event=>{if(event.target?.form)event.target.form.dataset.campusDirty='1';},true);
+ document.addEventListener('change',event=>{if(event.target?.form)event.target.form.dataset.campusDirty='1';},true);
+ const livePagePath=window.location.pathname;
+ const livePageRules=[
+   ['/owner/commerce',['commerce','tutoring','accounts','moderation','site']],
+   ['/owner/commerce/tracking',['commerce','tutoring','accounts','site']],
+   ['/tutor-sessions',['tutoring','commerce','site']],
+   ['/tutor-subscriptions',['tutoring','commerce','site']],
+   ['/tutor-market-requests',['tutoring','commerce','site']],
+   ['/tutor-offers',['tutoring','commerce','site']],
+   ['/notifications',['notifications','site']],
+   ['/messages',['chat','notifications','site']],
+   ['/courses',['learning','site']],
+   ['/duels',['competitions','learning','site']],
+   ['/competitions',['competitions','learning','site']],
+   ['/owner/governance',['accounts','moderation','commerce','site']],
+   ['/owner/reports',['moderation','accounts','site']],
+   ['/owner/complaints',['moderation','accounts','site']],
+   ['/owner/media-review',['moderation','site']],
+   ['/owner/advanced',['accounts','learning','moderation','site']]
+ ];
+ const pageRule=livePageRules.find(rule=>livePagePath===rule[0]||(rule[0]!='/messages'&&!livePagePath.startsWith('/messages/')&&livePagePath.startsWith(rule[0]+'/')));
+ function hasUnsavedCampusForm(){return Array.from(document.forms).some(form=>form.dataset.campusDirty==='1');}
+ function saveCampusScrollPosition(){try{sessionStorage.setItem('vc-preserve-scroll',JSON.stringify({path:location.pathname,y:window.scrollY,at:Date.now()}));}catch(_){}}
+ function promptLiveRefresh(){
+   let banner=document.getElementById('campus-live-refresh-banner');
+   if(!banner){
+     banner=document.createElement('div');banner.id='campus-live-refresh-banner';banner.className='campus-live-refresh-banner';
+     const copy=document.createElement('span');copy.dataset.liveRefreshCopy='1';
+     const actions=document.createElement('div');actions.className='campus-live-refresh-actions';
+     const later=document.createElement('button');later.type='button';later.className='campus-live-refresh-later';later.textContent='Plus tard';later.addEventListener('click',()=>banner.remove());
+     const button=document.createElement('button');button.type='button';button.textContent='Actualiser';button.addEventListener('click',()=>{
+       if(hasUnsavedCampusForm()&&!window.confirm('Des modifications semblent ne pas avoir été enregistrées. Actualiser peut les perdre. Continuer ?'))return;
+       saveCampusScrollPosition();window.location.reload();
+     });
+     actions.append(later,button);banner.append(copy,actions);document.body.prepend(banner);
+   }
+   const copy=banner.querySelector('[data-live-refresh-copy]');
+   if(copy)copy.textContent=hasUnsavedCampusForm()?'De nouvelles données sont disponibles. Tes modifications ne sont pas envoyées : actualise seulement quand tu es prêt.':'De nouvelles données sont disponibles. Tu peux continuer sans interruption puis actualiser à ton rythme.';
+ }
+ if(pageRule){window.CampusLive.subscribe(pageRule[1],()=>{
+   if(document.hidden||window.__campusMutationPendingCount>0||Date.now()-Number(window.__campusLastMutationAt||0)<1800)return;
+   promptLiveRefresh();
+ });}
+ {% endif %}
+ const shownAnnouncementKeys=new Set();const pendingAnnouncements=[];let announcementVisible=false;
+ function showNextAnnouncement(){
+   if(announcementVisible||!pendingAnnouncements.length)return;
+   const data=pendingAnnouncements.shift();announcementVisible=true;
+   const overlay=document.createElement('div');overlay.className='announcement-popup-overlay';overlay.setAttribute('role','presentation');
+   const dialog=document.createElement('section');dialog.className='announcement-popup';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','announcement-popup-title');
+   const badge=document.createElement('p');badge.className='eyebrow';badge.textContent='ANNONCE OFFICIELLE DU CAMPUS';
+   const title=document.createElement('h2');title.id='announcement-popup-title';title.textContent=String(data.title);
+   const body=document.createElement('div');body.className='announcement-popup-body';body.textContent=String(data.body||'');
+   const actions=document.createElement('div');actions.className='announcement-popup-actions';
+   const close=document.createElement('button');close.type='button';close.className='button secondary';close.textContent='Fermer';
+   let dismissed=false;
+   const dismiss=()=>{if(dismissed)return;dismissed=true;overlay.remove();document.removeEventListener('keydown',onKey);announcementVisible=false;setTimeout(showNextAnnouncement,0);};
+   const onKey=e=>{if(e.key==='Escape')dismiss();};close.addEventListener('click',dismiss);overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});document.addEventListener('keydown',onKey);
+   actions.append(close);
+   const href=String(data.url||'');if(href.startsWith('/')&&!href.startsWith('//')){const link=document.createElement('a');link.className='button primary';link.href=href;link.textContent='Voir l’annonce';actions.append(link);}
+   dialog.append(badge,title,body,actions);overlay.append(dialog);document.body.append(overlay);close.focus();
+ }
+ window.vcAnnouncementModal=function(data){
+   if(!data||!String(data.title||'').trim())return;
+   const title=String(data.title).trim(),body=String(data.body||'');
+   // Server-created announcement notifications carry the announcement ID in event_key,
+   // which lets the route popup and live event deduplicate reliably even when the feed body
+   // is shortened. Fall back to content identity only for legacy notices without an ID.
+   const key=data.id!==undefined&&data.id!==null&&String(data.id)!==''?'id:'+String(data.id):'content:'+title+'\u0000'+body;
+   if(shownAnnouncementKeys.has(key))return;
+   shownAnnouncementKeys.add(key);
+   pendingAnnouncements.push({title,body,url:String(data.url||'')});showNextAnnouncement();
+ };
+ window.vcToast=function(message,type='info',href=''){
+   const region=document.getElementById('toast-region');if(!region)return;
+   const allowedTypes=new Set(['announcement','bot','owner','user','session','success','error','info','warning']);
+   const safeType=allowedTypes.has(String(type||'').toLowerCase())?String(type).toLowerCase():'info';
+   const item=document.createElement('div');item.className='toast-item toast-'+safeType;item.setAttribute('role','status');item.setAttribute('aria-live','polite');
+   const text=String(message||'');const safeHref=typeof href==='string'&&href.startsWith('/')&&!href.startsWith('//')?href:'';
+   if(safeHref){const link=document.createElement('a');link.className='toast-message-link';link.href=safeHref;link.textContent=text;item.append(link);}
+   else{const copy=document.createElement('span');copy.className='toast-message';copy.textContent=text;item.append(copy);}
+   const close=document.createElement('button');close.type='button';close.className='toast-close';close.setAttribute('aria-label','Fermer la notification');close.textContent='×';
+   let timer=0;const remove=()=>{if(!item.isConnected)return;item.classList.add('toast-leaving');setTimeout(()=>item.remove(),220);};
+   close.addEventListener('click',()=>{clearTimeout(timer);remove();});item.append(close);region.append(item);
+   while(region.children.length>5)region.firstElementChild.remove();
+   const scheduleDismiss=()=>{clearTimeout(timer);timer=setTimeout(remove,6200);};
+   item.addEventListener('mouseenter',()=>clearTimeout(timer));item.addEventListener('mouseleave',scheduleDismiss);scheduleDismiss();
+ };
+ let saved='light';try{saved=localStorage.getItem('vc-theme')||'light'}catch(e){}if(saved==='dark')root.dataset.theme='dark';
+ function label(){if(btn)btn.innerHTML=(root.dataset.theme==='dark'?'☀ <span>Mode jour</span>':'☾ <span>Mode nuit</span>')}label();
+ btn?.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('vc-theme',dark?'dark':'light')}catch(e){}label()});
+ menu?.addEventListener('click',()=>{const open=nav.classList.toggle('nav-open');menu.setAttribute('aria-expanded',String(open))});
+ // Track the real in-app navigation sequence per browser tab. This is used only
+ // when the browser referrer is unavailable (for example, a direct deep link).
+ const appHome={{ (url_for('owner_control_center') if current_user and current_user.role=='owner' else (url_for('admin') if current_user and current_user.role=='admin' else url_for('dashboard')))|tojson }};
+ const currentAppUrl=()=>location.pathname+location.search+location.hash;
+ const navigationStorageKey='vc-navigation-stack-v1';
+ let navStack=[],navCursor=-1;
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(navigationStorageKey)||'{}');
+  navStack=Array.isArray(saved.stack)?saved.stack.filter(x=>typeof x==='string'&&x.startsWith('/')&&!x.startsWith('//')):[];
+  navCursor=Number.isInteger(saved.cursor)?saved.cursor:navStack.length-1;
+  navCursor=Math.max(-1,Math.min(navCursor,navStack.length-1));
+  const current=currentAppUrl();
+  const navType=performance.getEntriesByType('navigation')[0]?.type||'navigate';
+  if(navType==='back_forward'){
+   const prior=navStack.lastIndexOf(current);
+   if(prior>=0)navCursor=prior;
+   else {navStack=navStack.slice(0,navCursor+1);navStack.push(current);navCursor=navStack.length-1;}
+  }else if(navStack[navCursor]!==current){
+   navStack=navStack.slice(0,navCursor+1);navStack.push(current);navCursor=navStack.length-1;
+  }
+  if(navStack.length>60){const excess=navStack.length-60;navStack=navStack.slice(excess);navCursor=Math.max(0,navCursor-excess);}
+  sessionStorage.setItem(navigationStorageKey,JSON.stringify({stack:navStack,cursor:navCursor}));
+ }catch(e){}
+ document.querySelector('[data-global-back]')?.addEventListener('click',()=>{
+  let target='';
+  try{
+   const current=currentAppUrl();
+   const saved=JSON.parse(sessionStorage.getItem(navigationStorageKey)||'{}');
+   const stack=Array.isArray(saved.stack)?saved.stack:[];
+   let cursor=Number.isInteger(saved.cursor)?saved.cursor:stack.lastIndexOf(current);
+   // The current URL can occur more than once; choose the latest occurrence at or before cursor.
+   if(cursor<0||cursor>=stack.length||stack[cursor]!==current)cursor=stack.lastIndexOf(current);
+   if(cursor>0)target=stack[cursor-1]||'';
+  }catch(e){}
+  if(!target){
+   try{const ref=document.referrer;if(ref&&new URL(ref).origin===window.location.origin&&new URL(ref).pathname+new URL(ref).search+new URL(ref).hash!==currentAppUrl()){history.back();return;}}catch(e){}
+   target=appHome;
+  }
+  try{
+   const u=new URL(target,window.location.origin);
+   if(u.origin!==window.location.origin||!u.pathname.startsWith('/')||u.pathname.startsWith('//'))throw new Error('unsafe target');
+   if(typeof activeTabToken==='string'&&activeTabToken&&!u.searchParams.has('tab_session'))u.searchParams.set('tab_session',activeTabToken);
+   const targetPath=u.pathname+u.search+u.hash;
+   try{
+    const ref=document.referrer?new URL(document.referrer):null;
+    if(ref&&ref.origin===window.location.origin&&(ref.pathname+ref.search+ref.hash)===targetPath&&history.length>1){history.back();return;}
+   }catch(e){}
+   // Direct fallback navigation must also rewind the stored cursor; otherwise the
+   // next click could point forward to the page we just left.
+   try{
+    const saved=JSON.parse(sessionStorage.getItem(navigationStorageKey)||'{}');
+    let stack=Array.isArray(saved.stack)?saved.stack:[];
+    let idx=stack.lastIndexOf(targetPath);
+    if(idx>=0)stack=stack.slice(0,idx+1);
+    else {const currentIdx=stack.lastIndexOf(currentAppUrl());stack=stack.slice(0,Math.max(0,currentIdx));stack.push(targetPath);idx=stack.length-1;}
+    sessionStorage.setItem(navigationStorageKey,JSON.stringify({stack,cursor:Math.max(0,stack.length-1)}));
+   }catch(e){}
+   location.href=targetPath;
+  }catch(_){location.href=appHome;}
+ });
+ // Remember the viewport for POST/redirect/GET workflows that stay on the same page.
+ // AJAX chat forms call preventDefault and are intentionally excluded.
+ document.addEventListener('submit',e=>{if(e.defaultPrevented)return;const form=e.target;if(!(form instanceof HTMLFormElement)||String(form.method).toLowerCase()!=='post')return;window.__campusMutationPendingCount=(window.__campusMutationPendingCount||0)+1;window.__campusLastMutationAt=Date.now();setTimeout(()=>{window.__campusMutationPendingCount=Math.max(0,(window.__campusMutationPendingCount||0)-1)},10000);try{sessionStorage.setItem('vc-preserve-scroll',JSON.stringify({path:location.pathname,y:window.scrollY,at:Date.now()}))}catch(_){}},true);
+ window.addEventListener('load',()=>{try{const raw=sessionStorage.getItem('vc-preserve-scroll');if(!raw)return;sessionStorage.removeItem('vc-preserve-scroll');const savedPosition=JSON.parse(raw);if(savedPosition.path===location.pathname&&!location.hash&&Date.now()-savedPosition.at<15000)requestAnimationFrame(()=>window.scrollTo(0,Number(savedPosition.y)||0));}catch(_){}});
+ document.querySelectorAll('.flash-stack .flash').forEach((flash,index)=>{setTimeout(()=>{flash.classList.add('flash-fading');setTimeout(()=>flash.remove(),350)},5500+index*250)});
+ document.addEventListener('click',e=>{if(!e.target.closest('.nav-group'))document.querySelectorAll('.nav-group[open]').forEach(d=>d.removeAttribute('open'))});
+ {% if current_user and current_user.status=='approved' %}
+ const unreadEndpoint={{ url_for('unread_counts')|tojson }};
+ let lastNotice=null,refreshingUnread=false;
+ function notificationTint(notice){
+   const kind=String(notice.kind||'').toLowerCase(),title=String(notice.title||'').trim().toLowerCase();
+   if(kind==='announcement')return 'announcement';
+   if(title.startsWith('bot campus')||kind.startsWith('bot_')||kind.includes('_bot'))return 'bot';
+   if(kind==='approval_required'||kind.includes('owner'))return 'owner';
+   if(kind.startsWith('tutor_session')||kind.startsWith('session_')||kind.includes('homework')||kind.includes('evaluation'))return 'session';
+   return 'user';
+ }
+ function showCampusNotice(notice){
+   const title=String(notice.title||'Nouvelle notification'),body=String(notice.body||''),kind=String(notice.kind||'').toLowerCase();
+   const message=[title,body].filter(Boolean).join(' — ');const target=String(notice.target_url||'');
+   window.vcToast?.(message||'Nouvelle activité sur KALYTRON Learning',notificationTint(notice),target);
+   if(kind==='announcement'){
+     const parts=String(notice.event_key||'').split(':');const announcementId=parts.length>=2&&parts[0]==='announcement'?parts[1]:'';
+     const announcementUrl=announcementId&&target.startsWith('/announcements')&&!target.includes('#')?target+'#announcement-'+announcementId:target;
+     window.vcAnnouncementModal?.({id:announcementId||undefined,title,body,url:announcementUrl});
+   }
+   // Native alerts are exclusively owned by the service worker. This page only renders
+   // in-app toasts, preventing a second Notification() for the same Web Push event.
+ }
+ async function refreshUnread(){
+   if(refreshingUnread)return;refreshingUnread=true;
+   try{
+     let endpoint=unreadEndpoint;
+     if(lastNotice!==null){const u=new URL(unreadEndpoint,window.location.origin);u.searchParams.set('after_id',String(lastNotice));endpoint=u.pathname+u.search;}
+     const r=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)return;
+     const d=await r.json();
+     if(lastNotice===null){lastNotice=d.latest?Number(d.latest.id)||0:0;}
+     else{
+       const events=Array.isArray(d.events)?d.events.slice().sort((a,b)=>Number(a.id)-Number(b.id)):[];
+       for(const notice of events){const id=Number(notice.id)||0;if(id<=lastNotice)continue;showCampusNotice(notice);lastNotice=id;}
+     }
+     for(const [ids,value] of [[['message-count','sidebar-chat-count'],d.messages],[['notification-count','header-notification-count','sidebar-notification-count'],d.notifications]]){
+       ids.forEach(id=>document.querySelectorAll('#'+id).forEach(el=>{el.textContent=value>99?'99+':String(value);el.hidden=!value;}));
+     }
+   }catch(_){}finally{refreshingUnread=false;}
+ }
+ const presenceToken={{ csrf_token()|tojson }};
+ document.querySelectorAll('[data-complete-onboarding]').forEach(link=>link.addEventListener('click',async event=>{event.preventDefault();try{await fetch("{{ url_for('onboarding_complete') }}",{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':presenceToken},body:JSON.stringify({_csrf:presenceToken}),keepalive:true});}catch(_){}window.location.href=link.href;}));
+ async function sendPresence(){try{const body=new URLSearchParams({_csrf:presenceToken,current_path:window.location.pathname});await fetch("{{ url_for('presence_heartbeat') }}",{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json','X-CSRFToken':presenceToken},body:body.toString(),cache:'no-store',keepalive:true});}catch(_){} }
+ window.CampusLive?.subscribe(['chat','notifications','accounts'],()=>{refreshUnread();});
+ setInterval(refreshUnread,15000);refreshUnread();sendPresence();setInterval(sendPresence,20000);
+ {% endif %}
+ // News carousel: safe DOM rendering; source titles/images are data, never injected as HTML.
+ const newsRoot=document.querySelector('.news-carousel');
+ if(newsRoot){
+   const stage=newsRoot.querySelector('#news-carousel-stage'),position=newsRoot.querySelector('#news-carousel-position');
+   const endpoint=newsRoot.dataset.newsEndpoint;let newsItems=[],newsIndex=0,newsTimer=null;
+   const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
+   function drawNews(){if(!stage||!position)return;stage.replaceChildren();if(!newsItems.length){const empty=make('div','news-empty');empty.append(make('span','news-empty-icon','🌍'),make('div','', 'Les actualités ne sont pas disponibles pour le moment.'),make('small','', 'Vérifie ta connexion ou consulte les sources des éditeurs.'));stage.append(empty);position.textContent='Flux indisponible';return;}
+     newsIndex=(newsIndex+newsItems.length)%newsItems.length;const item=newsItems[newsIndex],feature=make('article','news-feature');const visual=make('div','news-feature-visual');
+     if(item.image){try{const u=new URL(item.image);if(u.protocol==='https:'){const im=make('img','news-feature-image');im.src=u.href;im.alt='Illustration de l’actualité';im.loading='lazy';im.referrerPolicy='no-referrer';im.onerror=()=>{im.remove();visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'));};visual.append(im);}else throw new Error('URL non sécurisée');}catch(_){visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'));}}
+     else{visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'),make('span','news-visual-caption','LE MONDE EN MOUVEMENT'));}
+     const copy=make('div','news-feature-copy');copy.append(make('span','news-source-pill',item.source||'Source'),make('h3','',item.title||'Actualité'));if(item.description)copy.append(make('p','',item.description));const meta=make('div','news-feature-meta',item.published||'Flux RSS public');const link=make('a','button primary','Lire l’article ↗');link.href=item.link;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';copy.append(meta,link);feature.append(visual,copy);stage.append(feature);position.textContent=`${newsIndex+1} / ${newsItems.length}`;
+   }
+   async function loadNews(){try{const r=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)throw new Error('flux indisponible');const data=await r.json();newsItems=Array.isArray(data.items)?data.items.filter(x=>x&&typeof x.title==='string'&&typeof x.link==='string'&&x.link.startsWith('https://')):[];newsIndex=0;drawNews();}catch(_){newsItems=[];drawNews();}}
+   newsRoot.querySelector('#news-carousel-prev')?.addEventListener('click',()=>{newsIndex--;drawNews();});newsRoot.querySelector('#news-carousel-next')?.addEventListener('click',()=>{newsIndex++;drawNews();});
+   loadNews();let newsLiveDebounce=null;window.CampusLive?.subscribe(['operations','site'],()=>{clearTimeout(newsLiveDebounce);newsLiveDebounce=setTimeout(loadNews,350)});newsTimer=setInterval(()=>{if(newsItems.length){newsIndex++;drawNews();}},8500);setInterval(loadNews,300000);
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!newsItems.length||!newsTimer))loadNews();});
+ }
+})();
+</script>
+{% if current_user and session_remaining_seconds is not none %}
+<script>
+(()=>{
+  const loginUrl={{ url_for('login', expired='1')|tojson }};
+  const activityUrl={{ url_for('session_activity_ping')|tojson }};
+  const csrf={{ csrf_token()|tojson }};
+  let timer=null, lastSent=0, sending=false;
+  function setRemaining(seconds){
+    const milliseconds=Math.max(0, Number(seconds||0)*1000);
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(()=>window.location.replace(loginUrl),milliseconds);
+  }
+  window.vcResetSessionLogoutTimer=setRemaining;
+  setRemaining({{ session_remaining_seconds|int }});
+  async function markActivity(force=false){
+    // Refresh the local countdown immediately after genuine user interaction.
+    setRemaining({{ session_ttl_seconds|int }});
+    const now=Date.now();
+    if(sending || (!force && now-lastSent<12000))return;
+    sending=true;lastSent=now;
+    try{
+      const r=await fetch(activityUrl,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrf},body:JSON.stringify({_csrf:csrf}),cache:'no-store',keepalive:true});
+      if(r.status===401){window.location.replace(loginUrl);return;}
+      if(r.ok){const data=await r.json();setRemaining(Number.isFinite(Number(data.remaining_seconds))?Number(data.remaining_seconds):{{ session_ttl_seconds|int }});}
+    }catch(_){/* The server still enforces expiry on the next protected request. */}
+    finally{sending=false;}
+  }
+  ['pointerdown','keydown','touchstart','input','change'].forEach(type=>document.addEventListener(type,()=>markActivity(false),{passive:true,capture:true}));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)markActivity(true);});
+  // A booked live tutoring room may last several hours. Keep the login active during that
+  // scheduled room only; the server still ends tutor access at the appointment deadline.
+  setInterval(()=>{if(document.querySelector('[data-live-countdown]'))markActivity(true);},45000);
+  // Keep the required close-confirmation prompt in front until the participant chooses Yes/No.
+  let confirmationSubmitting=false;
+  document.querySelectorAll('form[data-confirmation-required]').forEach(form=>form.addEventListener('submit',()=>{confirmationSubmitting=true;}));
+  window.addEventListener('beforeunload',event=>{if(!confirmationSubmitting&&document.querySelector('[data-confirmation-required]')){event.preventDefault();event.returnValue='';}});
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+{% if current_user and current_user.status=='approved' and current_user.role=='owner' %}
+<script>
+(()=>{
+ const root=document.getElementById('owner-surveillance');if(!root)return;
+ const toggle=document.getElementById('owner-surveillance-toggle'),collapse=document.getElementById('owner-surveillance-collapse'),body=document.getElementById('owner-surveillance-body');
+ function setOpen(open){root.classList.toggle('is-collapsed',!open);toggle.setAttribute('aria-expanded',String(open));body.hidden=!open;collapse.textContent=open?'−':'+';collapse.setAttribute('aria-label',open?'Réduire le radar':'Développer le radar');try{sessionStorage.setItem('owner-radar-open',open?'1':'0')}catch(_){} }
+ toggle.addEventListener('click',()=>setOpen(root.classList.contains('is-collapsed')));collapse.addEventListener('click',()=>setOpen(root.classList.contains('is-collapsed')));
+ try{const pref=sessionStorage.getItem('owner-radar-open');if(pref==='0'||(pref===null&&window.matchMedia('(max-width: 760px)').matches))setOpen(false)}catch(_){}
+ const text=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=String(value??'');return el};
+ const actionNames={login_success:'Connexion réussie',login_failed:'Connexion refusée',user_registered:'Nouvelle inscription',user_approved:'Compte approuvé',user_rejected:'Inscription refusée',course_created:'Cours créé',course_submitted:'Cours soumis',course_approved:'Cours publié',course_rejected:'Cours refusé',course_access_request_created:'Demande d’accès',course_access_request_reviewed:'Demande traitée',token_payment_requested:'Demande de paiement',token_payment_proof_uploaded:'Justificatif transmis',token_payment_reviewed:'Paiement traité',shared_media_reviewed:'Média examiné',bot_media_technical_validation:'Bot : contrôle média',bot_settings_updated:'Réglages du bot',chat_retention_cleanup:'Nettoyage automatique',chat_retention_cleanup_manual:'Nettoyage manuel',live_call_created:'Appel lancé',live_call_ended:'Appel terminé',direct_message_reported:'Message signalé',tutor_profile_submitted:'Profil tuteur soumis',page_area_changed:'Navigation du campus'};
+ function time(raw){const d=new Date(raw);return Number.isNaN(d.getTime())?'':d.toLocaleTimeString('fr-FR',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})+'Z'}
+ async function refresh(){try{const r=await fetch({{ url_for('owner_live_feed')|tojson }},{cache:'no-store',headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('feed');const d=await r.json();
+  const update=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=Number(v||0).toLocaleString('fr-FR')};update('owner-surveillance-online',d.online_users);update('owner-surveillance-actions',d.pending_actions);update('owner-surveillance-calls',d.active_calls);
+  const status=document.getElementById('owner-surveillance-status');if(status)status.textContent=window.CampusLive?.connected?'Flux live actif · secours 30 s':'Reconnexion live · secours 30 s';const clock=document.getElementById('owner-surveillance-clock');if(clock)clock.textContent=time(d.generated_at);
+  const zones=document.getElementById('owner-surveillance-zones');zones.replaceChildren();(d.zones||[]).slice(0,3).forEach(z=>{const row=document.createElement('div');row.className='owner-surveillance-zone';row.append(text('span','',z.label),text('b','',z.count));zones.append(row)});if(!zones.children.length)zones.append(text('small','muted','Aucune zone active récente'));
+  const events=document.getElementById('owner-surveillance-events');events.replaceChildren();(d.events||[]).slice(0,4).forEach(item=>{const row=document.createElement('div');row.className='owner-surveillance-event';row.append(text('i','', '·'),text('span','',actionNames[item.action]||item.label||'Action enregistrée'),text('time','',time(item.created_at)));events.append(row)});if(!events.children.length)events.append(text('small','muted','Aucune activité récente'));
+ }catch(_){const status=document.getElementById('owner-surveillance-status');if(status)status.textContent='Flux momentanément indisponible'} }
+ let radarPaused=false,refreshInFlight=false;const refreshRadarLive=()=>{if(!document.hidden&&!radarPaused)refresh()};const safeRefresh=async()=>{if(refreshInFlight||radarPaused||document.hidden)return;refreshInFlight=true;try{await refresh()}finally{refreshInFlight=false}};const search=document.getElementById('owner-radar-search');search?.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase('fr');document.querySelectorAll('#owner-surveillance-events .owner-surveillance-event').forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase('fr').includes(q)})});document.getElementById('owner-radar-refresh')?.addEventListener('click',safeRefresh);document.getElementById('owner-radar-pause')?.addEventListener('click',e=>{radarPaused=!radarPaused;e.currentTarget.setAttribute('aria-pressed',String(radarPaused));e.currentTarget.textContent=radarPaused?'Reprendre le flux':'Suspendre le flux';const status=document.getElementById('owner-surveillance-status');if(status)status.textContent=radarPaused?'Flux suspendu à la demande':'Reconnexion au flux…';if(!radarPaused)safeRefresh()});
+ window.CampusLive?.subscribe(['calls','chat','tutoring','commerce','accounts','moderation','operations','presence','notifications','learning','competitions','site'],refreshRadarLive);
+ safeRefresh();setInterval(()=>{if(!window.CampusLive?.connected)safeRefresh()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)safeRefresh()});
+})();
+</script>
+{% endif %}
+{% if current_user and current_user.status=='approved' %}
+<aside class="campus-assistant" id="campus-assistant" data-role="{{ current_user.role }}">
+  <button type="button" class="campus-assistant-launch" id="campus-assistant-toggle" aria-expanded="false" aria-controls="campus-assistant-panel"><span class="campus-assistant-orb">✦</span><span><b>Assistant Campus</b><small>{{ 'Pilotage propriétaire' if current_user.role=='owner' else ('Gestion administrative' if current_user.role=='admin' else ('Espace tuteur' if current_user.role=='teacher' else 'Espace étudiant')) }}</small></span><span class="campus-assistant-caret">⌃</span></button>
+  <section class="campus-assistant-panel" id="campus-assistant-panel" hidden>
+    <header><span class="campus-assistant-orb">✦</span><div><strong>Que veux-tu faire ?</strong><small>Raccourcis adaptés à ton rôle</small></div></header>
+    <p class="campus-assistant-tip">{{ 'Traite d’abord les alertes financières, les comptes à risque et les décisions en attente.' if current_user.role=='owner' else ('Consulte les tâches qui relèvent des droits qui te sont accordés.' if current_user.role=='admin' else ('Prépare tes séances à l’avance et vérifie les demandes en attente.' if current_user.role=='teacher' else 'Suis tes demandes, tes cours et tes prochaines séances au même endroit.')) }}</p>
+    <nav>
+    {% if current_user.role=='owner' %}
+      <a href="{{ url_for('owner_control_center') }}">Centre de commandement <span>↗</span></a><a href="{{ url_for('owner_operations') }}">Pilotage & rapports <span>↗</span></a><a href="{{ url_for('owner_security') }}">Sécurité du propriétaire <span>↗</span></a><a href="{{ url_for('owner_system_control') }}">Contrôles d’urgence <span>↗</span></a><a href="{{ url_for('owner_live_surveillance') }}">Supervision des appels en direct <span>↗</span></a><a href="{{ url_for('owner_governance') }}">Gouvernance & sécurité <span>↗</span></a><a href="{{ url_for('owner_commerce') }}">Finances & séances <span>↗</span></a><a href="{{ url_for('owner_bot_settings') }}">Régler Bot Campus <span>↗</span></a><a href="{{ url_for('owner_system_check') }}">Diagnostic système <span>↗</span></a>
+    {% elif current_user.role=='admin' %}
+      <a href="{{ url_for('admin') }}">Console de gestion <span>↗</span></a><a href="{{ url_for('admin_monitoring') }}">Supervision <span>↗</span></a><a href="{{ url_for('notifications_page') }}">Notifications <span>↗</span></a><a href="{{ url_for('onboarding_guide') }}">Guide des tâches <span>↗</span></a>
+    {% elif current_user.role=='teacher' %}
+      <a href="{{ url_for('tutor_sessions') }}">Mes séances synchrones <span>↗</span></a><a href="{{ url_for('tutor_market_requests') }}">Demandes d’élèves <span>↗</span></a><a href="{{ url_for('tutor_subscriptions') }}">Programmes mensuels <span>↗</span></a><a href="{{ url_for('tutor_offers') }}">Mes tarifs <span>↗</span></a><a href="{{ url_for('inbox') }}">Messages <span>↗</span></a>
+    {% else %}
+      <a href="{{ url_for('tutor_market_requests') }}">Trouver un tuteur <span>↗</span></a><a href="{{ url_for('tutor_subscriptions') }}">Mon programme mensuel <span>↗</span></a><a href="{{ url_for('tutor_sessions') }}">Mes séances <span>↗</span></a><a href="{{ url_for('tutors_directory') }}">Annuaire des tuteurs <span>↗</span></a><a href="{{ url_for('course_access') }}">Demander des cours <span>↗</span></a>
+    {% endif %}
+    </nav><footer><span>●</span> Assistant de navigation · pas de décision financière autonome</footer>
+  </section>
+</aside>
+<script>
+(()=>{const root=document.getElementById('campus-assistant'),button=document.getElementById('campus-assistant-toggle'),panel=document.getElementById('campus-assistant-panel');if(!root||!button||!panel)return;function open(value){panel.hidden=!value;root.classList.toggle('is-open',value);button.setAttribute('aria-expanded',String(value));try{sessionStorage.setItem('cn-assistant-open',value?'1':'0')}catch(_){}}button.addEventListener('click',()=>open(panel.hidden));document.addEventListener('keydown',e=>{if(e.key==='Escape')open(false)});try{open(sessionStorage.getItem('cn-assistant-open')==='1')}catch(_){}}
+)();
+</script>
+{% endif %}
+</body></html>

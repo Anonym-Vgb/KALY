@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Tableau de bord — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="dashboard-welcome dashboard-welcome-pro">
+  <div class="dashboard-welcome-copy">
+    <span class="eyebrow">KALYTRON LEARNING <span class="eyebrow-separator">/</span> ESPACE PERSONNEL</span>
+    <h1>Bonjour, {{ current_user.display_name }} <span class="welcome-spark">✦</span></h1>
+    {% if current_user.role in ['owner','admin'] %}
+      <p>Voici les indicateurs essentiels du campus et les actions qui demandent ton attention.</p>
+    {% elif current_user.role in ['teacher'] %}
+      <p>Bienvenue dans ton studio pédagogique. Prépare tes cours, accompagne tes apprenants et suis leur progression.</p>
+    {% else %}
+      <p>Ton parcours commence ici. Retrouve tes ressources, reprends tes apprentissages et avance à ton rythme.</p>
+    {% endif %}
+    <div class="dashboard-welcome-actions">
+      {% if current_user.role in ['owner','admin','teacher'] %}
+        <a class="button primary" href="{{ url_for('create_course') }}">Créer un cours <span>↗</span></a>
+        <a class="dashboard-text-link" href="{{ url_for('my_courses') }}">Gérer mes cours →</a>
+      {% else %}
+        <a class="button primary" href="{{ url_for('courses') }}">Explorer les cours <span>↗</span></a>
+        <a class="button secondary" href="{{ url_for('course_access') }}">Demander l’accès aux cours <span>↗</span></a>
+        <a class="dashboard-text-link" href="{{ url_for('progression') }}">Voir ma progression →</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="welcome-art" aria-hidden="true"><div class="welcome-art-orbit orbit-one"></div><div class="welcome-art-orbit orbit-two"></div><div class="welcome-art-circle">CN</div><span class="welcome-star star-one">✦</span><span class="welcome-star star-two">✧</span><div class="welcome-caption"><span>✦</span><div><b>Chaque progrès compte</b><small>Un pas après l’autre.</small></div></div></div>
+  <span class="role-pill dashboard-role">{{ roles[current_user.role] }}</span>
+</section>
+{% include '_news_carousel.html' %}
+
+{% if current_user.role in ['owner','admin'] and (pending_users or pending_courses) %}
+<div class="notice admin-notice admin-notice-pro"><span class="admin-notice-mark">!</span><div><strong>Des actions attendent ton attention</strong><span>{{ pending_users }} compte(s) en attente · {{ pending_courses }} cours à examiner</span></div><a class="button secondary" href="{{ url_for('admin') }}">Ouvrir la gestion <span>→</span></a></div>
+{% endif %}
+
+{% if current_user.role in ['owner','admin','teacher'] %}
+<section class="dashboard-section-head dashboard-section-head-pro"><div><span class="eyebrow">STUDIO PÉDAGOGIQUE</span><h2>Vue d’ensemble de tes contenus</h2><p class="muted">Les chiffres clés pour piloter tes cours et ton accompagnement.</p></div><a class="text-link" href="{{ url_for('my_courses') }}">Tous mes cours ↗</a></section>
+<div class="stat-grid stat-grid-pro teaching-stat-grid">
+  <div class="stat-card"><span class="stat-icon stat-icon-blue">▤</span><span>Cours créés</span><strong>{{ teaching.courses }}</strong><small>Tous les statuts confondus</small></div>
+  <div class="stat-card"><span class="stat-icon stat-icon-mint">✓</span><span>Cours publiés</span><strong>{{ teaching.published }}</strong><small>Disponibles aux apprenants</small></div>
+  <div class="stat-card"><span class="stat-icon stat-icon-violet">◎</span><span>Apprenants inscrits</span><strong>{{ teaching.learners }}</strong><small>Sur tes cours</small></div>
+  <div class="stat-card"><span class="stat-icon stat-icon-gold">✎</span><span>À corriger</span><strong>{{ teaching.to_grade }}</strong><small>Travaux sans note</small></div>
+</div>
+<section class="quick-access dashboard-workspace"><div class="section-heading"><div><span class="eyebrow">ESPACE ENSEIGNANT</span><h2>Les prochains gestes utiles</h2><p class="muted">Accède directement aux tâches pédagogiques les plus fréquentes.</p></div></div>
+  <div class="quick-grid quick-grid-pro">
+    <a href="{{ url_for('create_course') }}"><span class="quick-icon quick-blue">＋</span><span><b>Créer un cours</b><small>Structurer une nouvelle matière</small></span><i>↗</i></a>
+    <a href="{{ url_for('my_courses') }}"><span class="quick-icon quick-mint">▤</span><span><b>Gérer mes cours</b><small>Modifier les contenus existants</small></span><i>↗</i></a>
+    <a href="{{ url_for('assignment_new') }}"><span class="quick-icon quick-violet">✎</span><span><b>Préparer un devoir</b><small>Évaluer les acquis des élèves</small></span><i>↗</i></a>
+    <a href="{{ url_for('tutor_profile') }}"><span class="quick-icon quick-gold">♧</span><span><b>Mon profil de tuteur</b><small>Présenter ton expertise</small></span><i>↗</i></a>
+    <a href="{{ url_for('tutor_sessions') }}"><span class="quick-icon quick-blue">◷</span><span><b>Mes séances de tutorat</b><small>Suivre les engagements et les prochaines actions</small></span><i>↗</i></a>
+    <a href="{{ url_for('inbox') }}"><span class="quick-icon quick-mint">✉</span><span><b>Répondre aux apprenants</b><small>Retrouver les échanges et demandes de suivi</small></span><i>↗</i></a>
+    {% if commercial_mode %}<a href="{{ url_for('tutor_offers') }}"><span class="quick-icon quick-violet">¤</span><span><b>Mes offres de tutorat</b><small>Présenter les accompagnements proposés</small></span><i>↗</i></a>{% endif %}
+  </div>
+</section>
+{% else %}
+<section class="dashboard-section-head dashboard-section-head-pro"><div><span class="eyebrow">VUE D’ENSEMBLE</span><h2>Ton activité en un coup d’œil</h2><p class="muted">Une vue simple de tes apprentissages et de tes ressources.</p></div></section>
+<div class="stat-grid stat-grid-pro learner-stat-grid"><div class="stat-card"><span class="stat-icon stat-icon-blue">▤</span><span>Cours publiés</span><strong>{{ stats.courses }}</strong><small>Disponibles sur le campus</small></div><div class="stat-card"><span class="stat-icon stat-icon-mint">✓</span><span>Leçons terminées</span><strong>{{ stats.lessons }}</strong><small>Étapes de ton apprentissage</small></div><div class="stat-card"><span class="stat-icon stat-icon-violet">◷</span><span>Évaluations rendues</span><strong>{{ stats.attempts }}</strong><small>Travaux envoyés</small></div><div class="stat-card"><span class="stat-icon stat-icon-gold">◇</span><span>Jetons disponibles</span><strong>{{ stats.tokens }}</strong><small>Récompenses du campus</small></div></div>
+<section class="learner-retention-grid" aria-label="Ton parcours personnel">
+  <article class="learner-next-action panel">
+    <span class="eyebrow">TA PROCHAINE ACTION</span>
+    <div class="learner-next-action-main"><span class="learner-next-action-icon">{% if next_action.kind=='assignment' %}✓{% elif next_action.kind=='lesson' %}↗{% elif next_action.kind=='tutoring' %}♧{% else %}✦{% endif %}</span><div><h2>{{ next_action.title }}</h2><p>{{ next_action.body }}</p></div></div>
+    <a class="button primary" href="{{ next_action.url }}">{{ next_action.label }} <span>↗</span></a>
+  </article>
+  <article class="learner-weekly-goal panel">
+    <div class="learner-panel-heading"><div><span class="eyebrow">OBJECTIF DE LA SEMAINE</span><h2>Un petit pas chaque jour</h2></div><span class="learner-goal-count">{{ weekly_goal.completed }} / {{ weekly_goal.target }}</span></div>
+    <p class="muted">Leçons terminées cette semaine. Choisis un objectif réaliste, puis ajuste-le à ton rythme.</p>
+    <div class="learner-goal-track" role="progressbar" aria-label="Progression de l’objectif hebdomadaire" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ weekly_goal.percent }}"><span style="width: {{ weekly_goal.percent }}%"></span></div>
+    {% if weekly_goal.achieved %}<p class="learner-goal-success">Objectif atteint — bravo pour ta régularité ! Tu peux continuer sans pression.</p>{% else %}<p class="learner-goal-hint">Encore {{ weekly_goal.target - weekly_goal.completed }} leçon(s) pour atteindre ton objectif.</p>{% endif %}
+    <form class="learner-goal-form" method="post" action="{{ url_for('set_learning_goal') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label for="target-lessons">Objectif hebdomadaire</label><select id="target-lessons" name="target_lessons">{% for target in [1,2,3,5,7,10,14] %}<option value="{{ target }}" {% if target==weekly_goal.target %}selected{% endif %}>{{ target }} leçon(s)</option>{% endfor %}</select><button class="button secondary" type="submit">Enregistrer</button></form>
+  </article>
+</section>
+{% if continue_course %}
+<section class="learner-continue-card panel"><div class="learner-continue-copy"><span class="eyebrow">REPRENDRE SANS CHERCHER</span><h2>{{ continue_course.title }}</h2><p>{{ continue_course.subject }} · {{ continue_course.level }} · {{ continue_course.completed_count }} leçon(s) sur {{ continue_course.lesson_count }}</p><div class="learner-goal-track" role="progressbar" aria-label="Progression du cours {{ continue_course.title }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ continue_course.progress_percent }}"><span style="width: {{ continue_course.progress_percent }}%"></span></div></div><div class="learner-continue-action"><strong>{{ continue_course.progress_percent }}%</strong>{% if continue_course.next_lesson %}<small>Prochaine leçon : {{ continue_course.next_lesson.title }}</small><a class="button primary" href="{{ url_for('lesson_detail', lesson_id=continue_course.next_lesson.id) }}">Continuer ↗</a>{% else %}<small>Le cours est terminé.</small><a class="button secondary" href="{{ url_for('course_detail', course_id=continue_course.id) }}">Revoir le cours ↗</a>{% endif %}</div></section>
+{% endif %}
+{% if open_assignments or learner_tutor_sessions %}
+<section class="learner-task-grid">
+  {% if open_assignments %}<article class="panel learner-task-panel"><div class="learner-panel-heading"><div><span class="eyebrow">À FAIRE</span><h2>Devoirs à rendre</h2></div><a class="text-link" href="{{ url_for('assignments') }}">Tout voir →</a></div><div class="learner-task-list">{% for assignment in open_assignments %}<div class="learner-task-row"><span class="learner-task-marker">✓</span><div><strong>{{ assignment.title }}</strong><small>{{ assignment.course_title }}{% if assignment.due_label %} · {{ 'En retard — ' if assignment.is_overdue else 'Échéance : ' }}{{ assignment.due_label }}{% endif %}</small></div><a href="{{ url_for('assignments') }}" aria-label="Ouvrir les devoirs">↗</a></div>{% endfor %}</div></article>{% endif %}
+  {% if learner_tutor_sessions %}<article class="panel learner-task-panel"><div class="learner-panel-heading"><div><span class="eyebrow">ACCOMPAGNEMENT</span><h2>Mes séances de tutorat</h2></div><a class="text-link" href="{{ url_for('tutor_sessions') }}">Tout voir →</a></div><div class="learner-task-list">{% for item in learner_tutor_sessions %}<div class="learner-task-row"><span class="learner-task-marker">♧</span><div><strong>{{ item.subject }}</strong><small>{{ item.tutor_name }} · {% if item.status=='requested' %}Demande en attente{% elif item.status=='in_progress' %}En cours{% elif item.status=='awaiting_confirmation' %}Confirmation attendue{% else %}À examiner{% endif %}</small></div><a href="{{ url_for('tutor_sessions') }}" aria-label="Voir mes séances">↗</a></div>{% endfor %}</div></article>{% endif %}
+</section>
+{% endif %}
+{% if learning_suggestions %}<section class="learner-suggestions"><div class="learner-panel-heading"><div><span class="eyebrow">POUR ALLER PLUS LOIN</span><h2>Des cours à découvrir</h2><p class="muted">Les cours accessibles en aperçu, en donnant la priorité aux matières que tu connais déjà.</p></div><a class="text-link" href="{{ url_for('courses') }}">Tout le catalogue →</a></div><div class="course-grid">{% for item in learning_suggestions %}<a class="course-card course-card-pro" href="{{ url_for('course_detail',course_id=item.id) }}"><div class="course-card-top"><span class="subject-chip">{{ item.subject }}</span><span class="card-arrow">↗</span></div><h3>{{ item.title }}</h3><p>{{ item.summary }}</p><div class="course-meta"><span>{{ item.level }}</span><span>Aperçu du cours</span></div></a>{% endfor %}</div></section>{% endif %}
+<section class="quick-access"><div class="section-heading"><div><span class="eyebrow">ACCÈS RAPIDE</span><h2>Où veux-tu aller ?</h2><p class="muted">Retrouve les outils les plus utiles sans chercher dans les menus.</p></div></div><div class="quick-grid quick-grid-pro">
+  <a href="{{ url_for('course_access') }}"><span class="quick-icon quick-blue">＋</span><span><b>Demander l’accès aux cours</b><small>Envoyer ou suivre une demande</small></span><i>↗</i></a>
+  <a href="{{ url_for('courses') }}"><span class="quick-icon quick-blue">▤</span><span><b>Catalogue des cours</b><small>Parcourir les matières et les leçons</small></span><i>↗</i></a>
+  <a href="{{ url_for('assignments') }}"><span class="quick-icon quick-mint">✓</span><span><b>Mes devoirs</b><small>Consulter les travaux à réaliser</small></span><i>↗</i></a>
+  <a href="{{ url_for('my_results') }}"><span class="quick-icon quick-violet">◷</span><span><b>Mes résultats</b><small>Comprendre mes évaluations</small></span><i>↗</i></a>
+  <a href="{{ url_for('groups_page') }}"><span class="quick-icon quick-gold">◎</span><span><b>Groupes d’étude</b><small>Réviser et collaborer</small></span><i>↗</i></a>
+  <a href="{{ url_for('tutors_directory') }}"><span class="quick-icon quick-mint">♧</span><span><b>Trouver un tuteur</b><small>Découvrir les profils disponibles</small></span><i>↗</i></a>
+  <a href="{{ url_for('labs_home') }}"><span class="quick-icon quick-violet">⌘</span><span><b>Laboratoires pratiques</b><small>Appliquer les notions apprises</small></span><i>↗</i></a>
+</div></section>
+{% endif %}
+
+{% if current_user.role != 'learner' %}
+<section class="dashboard-courses dashboard-courses-pro"><div class="section-heading"><div><span class="eyebrow">SÉLECTION DU CAMPUS</span><h2>{% if current_user.role in ['owner','admin','teacher'] %}Cours à découvrir{% else %}Reprendre l’exploration{% endif %}</h2><p class="muted">Des ressources à explorer pour avancer pas à pas.</p></div><a class="text-link" href="{{ url_for('courses') }}">Voir le catalogue →</a></div>
+{% if courses %}<div class="course-grid">{% for course in courses %}<a class="course-card course-card-pro" href="{{ url_for('course_detail',course_id=course.id) }}"><div class="course-card-top"><span class="subject-chip">{{ course.subject }}</span><span class="card-arrow">↗</span></div><h3>{{ course.title }}</h3><p>{{ course.summary }}</p><div class="course-meta"><span>{{ course.level }}</span><span>{{ course.semester or 'Parcours' }}</span></div></a>{% endfor %}</div>{% else %}<div class="empty-state"><div class="empty-state-icon">▤</div><h3>Le campus se construit.</h3><p>Aucun cours n’est publié pour le moment. Les cours apparaîtront ici après validation.</p>{% if current_user.role in ['owner','admin','teacher'] %}<a class="button primary" href="{{ url_for('create_course') }}">Créer le premier cours</a>{% endif %}</div>{% endif %}</section>
+{% endif %}
+
+{% if current_user.role in ['owner','admin'] %}
+<section class="admin-launchpad"><div class="admin-launchpad-copy"><span class="eyebrow">PILOTAGE DU CAMPUS</span><h2>Garder un campus fiable et accueillant.</h2><p>Les outils de gestion permettent de valider les comptes, examiner les cours et maintenir un espace d’apprentissage de qualité.</p></div><div class="admin-launchpad-actions"><a href="{{ url_for('admin') }}"><span>⚙</span><b>Administration</b><small>Comptes et validation</small><i>↗</i></a>{% if current_user.role=='owner' %}<a href="{{ url_for('owner_content_moderation') }}"><span>▣</span><b>Modération des contenus</b><small>Qualité des publications</small><i>↗</i></a><a href="{{ url_for('owner_reports') }}"><span>⚑</span><b>Signalements</b><small>Alertes de la communauté</small><i>↗</i></a>{% endif %}</div></section>
+{% endif %}
+
+{% if current_user.role=='owner' and recent %}<section class="dashboard-recent dashboard-recent-pro"><div class="section-heading"><div><span class="eyebrow">JOURNAL DU CAMPUS</span><h2>Activité récente</h2><p class="muted">Dernières actions enregistrées dans le journal de gestion.</p></div><a class="text-link" href="{{ url_for('admin') }}">Ouvrir l’administration →</a></div><div class="table-wrap"><table><thead><tr><th>Date (UTC)</th><th>Utilisateur</th><th>Action</th><th>Détails</th></tr></thead><tbody>{% for item in recent %}<tr><td>{{ item.created_at }}</td><td>{{ item.username or 'Système' }}</td><td>{{ item.action }}</td><td>{{ item.details }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}
