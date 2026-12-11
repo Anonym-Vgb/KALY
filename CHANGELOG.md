@@ -528,3 +528,10 @@
 - L'interface appelle l'API ICE avant une session, utilise les relais TURN si disponibles, signale quand TURN n'est pas configuré et améliore les messages d'état.
 - Les pistes audio et vidéo distantes sont assemblées dans un seul MediaStream par participant ; une commande « Activer le son » est proposée si le navigateur bloque la lecture automatique.
 - Aucun changement de schéma SQL. Ajouter `TURN_KEY_ID` et `TURN_KEY_API_TOKEN` dans Render après création d'une clé dans Cloudflare Realtime > TURN Server.
+
+
+## 2.2.4 — Relais TURN gratuit
+- Remplacement du connecteur Cloudflare TURN payant par Metered Open Relay, qui annonce 20 Go gratuits par mois.
+- Clé API conservée côté serveur Render ; seuls les paramètres ICE sont transmis au navigateur.
+- Configuration : `METERED_APP_NAME` et `METERED_TURN_API_KEY`.
+- Signalisation, STUN direct, interfaces d'appel et permissions existantes conservés.

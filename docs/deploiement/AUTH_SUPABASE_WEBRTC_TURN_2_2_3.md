@@ -1,4 +1,4 @@
-# Configuration Supabase Auth et appels WebRTC — KALYTRON 2.2.3
+# Configuration Supabase Auth et appels WebRTC — KALYTRON 2.2.4
 
 ## Supabase Auth
 
@@ -13,21 +13,22 @@ Dans Render → Environment, vérifier `SUPABASE_URL` et `SUPABASE_ANON_KEY` (la
 
 L'option Confirm Email peut rester activée : l'utilisateur doit alors cliquer le lien de confirmation envoyé par Supabase avant de pouvoir se connecter. Pour la production, configurer un SMTP personnalisé si les limites d'envoi du service de test empêchent les messages.
 
-## WebRTC : relais TURN Cloudflare
+## WebRTC : relais TURN gratuit Metered Open Relay
 
-La version précédente utilisait STUN seulement. STUN suffit dans certains réseaux, mais ne traverse pas tous les NAT/pare-feu. Le TURN relaie le média quand la connexion directe ne fonctionne pas.
+KALYTRON conserve sa signalisation WebRTC et utilise Metered Open Relay uniquement lorsque STUN direct ne suffit pas. Le fournisseur annonce **20 Go de relais TURN gratuits par mois**. Ce quota est limité et doit être surveillé depuis le tableau de bord Metered ; ce n'est pas une offre illimitée ni un SLA.
 
-1. Dans Cloudflare Dashboard, ouvrir **Realtime → TURN Server**.
-2. Créer une clé TURN et sauvegarder immédiatement son `uid` et son `secret` : le secret n'est montré qu'à la création.
-3. Dans Render → service `kalytron-learning-origin` → Environment, ajouter :
-   - `TURN_KEY_ID` = UID de la clé TURN ;
-   - `TURN_KEY_API_TOKEN` = secret de la clé TURN.
-4. Enregistrer et redéployer.
-5. Connecté au site, ouvrir une page contenant le panneau Appels audio et vidéo. Le statut doit indiquer **Relais réseau TURN actif**.
+1. Créer un compte sur https://dashboard.metered.ca/.
+2. Créer/configurer une application Metered et accéder à Open Relay / TURN credentials.
+3. Récupérer le nom de l'application (la partie avant `.metered.live`) et la clé API dédiée à l'identifiant TURN/Open Relay. Ne pas utiliser une clé secrète générale si le tableau de bord fournit une clé API dédiée aux identifiants TURN.
+4. Dans Render → service `kalytron-learning-origin` → Environment, ajouter :
+   - `METERED_APP_NAME` = nom d'application seulement, sans `https://` et sans `.metered.live` ;
+   - `METERED_TURN_API_KEY` = clé API de l'identifiant TURN/Open Relay.
+5. Enregistrer et redéployer.
+6. Connecté au site, ouvrir une page contenant le panneau Appels audio et vidéo. Le statut doit indiquer **Relais TURN gratuit Metered Open Relay actif**.
 
-Le serveur KALYTRON échange ces secrets contre des identifiants ICE temporaires, via l'API Cloudflare, après vérification de la session authentifiée. Aucun secret durable n'est exposé dans le code JavaScript ou les pages.
+La clé API reste côté serveur Render : Flask appelle l'API Metered et ne transmet au navigateur que la liste ICE et les identifiants nécessaires à la session WebRTC. Ne jamais ajouter la clé API dans GitHub, `static/`, un template ou un fichier `.env` publié.
 
-**Coût :** le TURN Cloudflare utilisé seul avec le système WebRTC pair-à-pair peut être facturé selon les données relayées (voir la page de tarification Realtime Cloudflare avant une utilisation à grande échelle). Sans clés TURN, les appels restent possibles en STUN direct mais peuvent échouer sur certains réseaux mobiles et Wi-Fi.
+Sans ces deux variables, les appels gardent le mode STUN direct. Ils peuvent fonctionner directement, mais peuvent échouer sur certains réseaux mobiles, NAT et Wi-Fi restrictifs. Si le quota gratuit est atteint, les appels qui nécessitent un relais peuvent échouer ; vérifier la consommation Metered avant les usages intensifs.
 
 ## Contrôle rapide
 

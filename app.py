@@ -166,10 +166,11 @@ SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
 SUPABASE_ANON_KEY = (os.environ.get('SUPABASE_ANON_KEY', '').strip()
                      or os.environ.get('SUPABASE_PUBLISHABLE_KEY', '').strip())
 
-# Cloudflare Realtime TURN credentials are generated server-side and never sent to
-# the browser as a long-lived secret. The browser receives only expiring ICE credentials.
-TURN_KEY_ID = os.environ.get('TURN_KEY_ID', '').strip()
-TURN_KEY_API_TOKEN = os.environ.get('TURN_KEY_API_TOKEN', '').strip()
+# Free Metered Open Relay TURN configuration. The API key stays server-side;
+# browsers receive only the ICE server credentials returned by Metered.
+# Free Open Relay allowance advertised by the provider: 20 GB/month.
+METERED_APP_NAME = os.environ.get('METERED_APP_NAME', '').strip().lower()
+METERED_TURN_API_KEY = os.environ.get('METERED_TURN_API_KEY', '').strip()
 _TURN_ICE_CACHE = {}
 _TURN_ICE_CACHE_LOCK = threading.Lock()
 
@@ -9835,60 +9836,75 @@ def _fallback_ice_servers():
     ]
 
 
-def _cloudflare_turn_ice_servers(user_id):
-    """Return short-lived Cloudflare TURN ICE servers, cached briefly per user."""
-    if not TURN_KEY_ID or not TURN_KEY_API_TOKEN:
+def _metered_openrelay_ice_servers(user_id):
+    """Fetch Metered Open Relay ICE servers; keep the API key on the server."""
+    if not METERED_APP_NAME or not METERED_TURN_API_KEY:
         return None
+    if not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,61}[a-z0-9]', METERED_APP_NAME):
+        raise RuntimeError('Le nom d’application Metered est invalide.')
     cache_key = int(user_id)
     now_ts = time.time()
     with _TURN_ICE_CACHE_LOCK:
         cached = _TURN_ICE_CACHE.get(cache_key)
-        if cached and cached[0] > now_ts + 60:
+        if cached and cached[0] > now_ts + 30:
             return cached[1]
-    endpoint = f'https://rtc.live.cloudflare.com/v1/turn/keys/{TURN_KEY_ID}/credentials/generate-ice-servers'
-    # The external identifier is pseudonymous; account IDs are not sent to Cloudflare.
-    tag = hashlib.sha256(f'{APP_SECRET}|turn-user|{cache_key}'.encode('utf-8')).hexdigest()[:24]
-    payload = json.dumps({'ttl': 43200, 'customIdentifier': f'kalytron-{tag}'}).encode('utf-8')
-    req = Request(endpoint, data=payload, headers={
-        'Authorization': f'Bearer {TURN_KEY_API_TOKEN}',
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-    }, method='POST')
+    query = urlencode({'apiKey': METERED_TURN_API_KEY})
+    endpoint = f'https://{METERED_APP_NAME}.metered.live/api/v1/turn/credentials?{query}'
+    req = Request(endpoint, headers={'Accept': 'application/json'}, method='GET')
     with urlopen(req, timeout=10) as response:
         result = json.loads(response.read(256 * 1024).decode('utf-8'))
-    servers = result.get('iceServers') if isinstance(result, dict) else None
+    servers = result if isinstance(result, list) else (result.get('iceServers') if isinstance(result, dict) else None)
     if not isinstance(servers, list) or not servers:
-        raise RuntimeError('Cloudflare TURN a renvoyé une liste ICE invalide.')
-    has_turn = any(
-        ('urls' in item and any(str(u).startswith(('turn:', 'turns:')) for u in (item['urls'] if isinstance(item['urls'], list) else [item['urls']])))
-        for item in servers if isinstance(item, dict)
-    )
-    if not has_turn:
-        raise RuntimeError('Cloudflare TURN n’a pas fourni de relais TURN utilisable.')
+        raise RuntimeError('Metered Open Relay a renvoyé une liste ICE invalide.')
+    normalized = []
+    has_turn = False
+    for item in servers:
+        if not isinstance(item, dict) or 'urls' not in item:
+            continue
+        urls = item['urls'] if isinstance(item['urls'], list) else [item['urls']]
+        urls = [str(value) for value in urls if isinstance(value, str)]
+        if not urls:
+            continue
+        entry = {'urls': urls if isinstance(item['urls'], list) else urls[0]}
+        if item.get('username') is not None:
+            entry['username'] = str(item['username'])
+        credential = item.get('credential', item.get('password'))
+        if credential is not None:
+            entry['credential'] = str(credential)
+        if any(value.startswith(('turn:', 'turns:')) for value in urls):
+            has_turn = has_turn or bool(entry.get('username') and entry.get('credential'))
+        normalized.append(entry)
+    if not normalized or not has_turn:
+        raise RuntimeError('Metered Open Relay n’a pas fourni de relais TURN avec identifiants utilisables.')
     with _TURN_ICE_CACHE_LOCK:
-        _TURN_ICE_CACHE[cache_key] = (now_ts + 3600, servers)
+        _TURN_ICE_CACHE[cache_key] = (now_ts + 600, normalized)
         if len(_TURN_ICE_CACHE) > 5000:
             for key, value in list(_TURN_ICE_CACHE.items()):
                 if value[0] <= now_ts:
                     _TURN_ICE_CACHE.pop(key, None)
-    return servers
+    return normalized
 
 
 @app.route('/api/live-calls/ice-servers', methods=['GET'])
 @login_required
 def live_call_ice_servers_api():
-    """Issue ephemeral ICE credentials to an authenticated campus account only."""
-    response_data = {'ok': True, 'iceServers': _fallback_ice_servers(), 'turn_configured': False}
-    if TURN_KEY_ID and TURN_KEY_API_TOKEN:
+    """Issue Open Relay ICE server data to an authenticated campus account."""
+    response_data = {
+        'ok': True,
+        'provider': 'metered-openrelay',
+        'iceServers': _fallback_ice_servers(),
+        'turn_configured': False,
+    }
+    if METERED_APP_NAME and METERED_TURN_API_KEY:
         try:
-            servers = _cloudflare_turn_ice_servers(g.user['id'])
+            servers = _metered_openrelay_ice_servers(g.user['id'])
             if servers:
                 response_data.update({'iceServers': servers, 'turn_configured': True})
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, RuntimeError) as exc:
-            app.logger.warning('Cloudflare TURN credential generation failed (%s)', type(exc).__name__)
-            response_data['turn_error'] = 'Le relais TURN est temporairement indisponible.'
+            app.logger.warning('Metered Open Relay credential fetch failed (%s)', type(exc).__name__)
+            response_data['turn_error'] = 'Le relais TURN gratuit Metered est temporairement indisponible.'
     else:
-        response_data['turn_error'] = 'TURN n’est pas encore configuré dans les variables Render.'
+        response_data['turn_error'] = 'Configure METERED_APP_NAME et METERED_TURN_API_KEY dans Render.'
     response = jsonify(response_data)
     response.headers['Cache-Control'] = 'no-store, private'
     return response

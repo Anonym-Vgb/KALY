@@ -54,7 +54,7 @@
        const data=await getJson(iceServersApi);
        if(Array.isArray(data.iceServers)&&data.iceServers.length)iceServers=data.iceServers;
        turnReady=!!data.turn_configured;iceServersLoaded=true;
-       if(networkStatus){networkStatus.textContent=turnReady?'Relais réseau TURN actif : les appels peuvent traverser les réseaux mobiles et les pare-feu.':'Relais TURN non configuré : les appels directs peuvent échouer sur certains réseaux 4G/5G ou Wi-Fi. Configure les clés TURN Cloudflare dans Render.';networkStatus.classList.toggle('is-warning',!turnReady);networkStatus.classList.toggle('is-ready',turnReady);}
+       if(networkStatus){networkStatus.textContent=turnReady?'Relais TURN gratuit Metered Open Relay actif : les appels peuvent traverser les réseaux mobiles et les pare-feu.':'Relais TURN gratuit non configuré : les appels directs peuvent échouer sur certains réseaux 4G/5G ou Wi-Fi. Configure Metered Open Relay dans Render.';networkStatus.classList.toggle('is-warning',!turnReady);networkStatus.classList.toggle('is-ready',turnReady);}
      }catch(err){turnReady=false;iceServersLoaded=false;if(networkStatus){networkStatus.textContent='Impossible de vérifier le relais réseau. Les appels essaieront une connexion directe STUN ; un relais TURN est recommandé.';networkStatus.classList.add('is-warning');}}
      return turnReady;
    }
