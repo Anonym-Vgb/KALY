@@ -547,3 +547,13 @@
 - Clé API conservée côté serveur Render ; seuls les paramètres ICE sont transmis au navigateur.
 - Configuration : `METERED_APP_NAME` et `METERED_TURN_API_KEY`.
 - Signalisation, STUN direct, interfaces d'appel et permissions existantes conservés.
+
+
+## 2.2.6 — Inscriptions sur approbation et configuration Metered
+
+- Désactive par défaut l'exigence de confirmation e-mail Supabase pour ne pas bloquer les demandes sur la limite du mailer intégré.
+- Conserve l'approbation KALYTRON obligatoire (`users.status='pending'`) avant tout accès au campus.
+- Après authentification avec un compte en attente, affiche directement l'état de la demande sans créer de session campus.
+- Clarifie les écrans inscription et suivi : demande reçue, en attente de validation, sans lien de confirmation e-mail obligatoire.
+- Documente les deux variables Render Metered (`METERED_APP_NAME`, `METERED_TURN_API_KEY`) et le test `turn_configured`.
+- Aucune migration SQL.

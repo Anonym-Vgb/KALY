@@ -293,9 +293,15 @@ def _supabase_password_login(email, password, include_session=False):
     # dashboard setting is accidentally switched off. Supabase remains the
     # source of truth for the verification timestamp.
     email_confirmed = bool(user.get('email_confirmed_at') or user.get('confirmed_at'))
-    require_confirmation = os.environ.get('SUPABASE_REQUIRE_EMAIL_CONFIRMATION', 'true').strip().casefold() not in {'0', 'false', 'no', 'off'}
+    # Email verification is intentionally not a prerequisite for submitting a
+    # campus application: with the built-in Supabase mailer, confirmation emails
+    # are rate-limited. KALYTRON's own users.status='pending' workflow remains the
+    # gate for every protected page. Set SUPABASE_REQUIRE_EMAIL_CONFIRMATION=true
+    # only when a custom SMTP provider is configured and mandatory email checks
+    # are explicitly desired.
+    require_confirmation = os.environ.get('SUPABASE_REQUIRE_EMAIL_CONFIRMATION', 'false').strip().casefold() in {'1', 'true', 'yes', 'on'}
     if require_confirmation and not email_confirmed:
-        raise ValueError('Ton adresse e-mail n’est pas encore confirmée. Ouvre le message de confirmation ou demande un nouvel e-mail depuis « Renvoyer la confirmation ».')
+        raise ValueError('Ton adresse e-mail doit être confirmée avant la connexion. Ouvre le message de confirmation ou demande un nouvel envoi.')
     return result if include_session else user_id
 
 
@@ -3172,7 +3178,7 @@ def register():
                             return redirect(url_for('dashboard'))
                         flash('Compte propriétaire créé. La confirmation de l’adresse e-mail est obligatoire : ouvre le message reçu avant de te connecter. Tu peux demander un nouvel envoi si nécessaire.', 'success')
                         return redirect(url_for('login'))
-                    flash('Ta demande a été enregistrée. La confirmation de ton adresse e-mail est obligatoire, puis le propriétaire devra valider ton accès au campus. Consulte ta boîte de réception ou demande un nouvel e-mail de confirmation.', 'success')
+                    flash('Ta demande d’inscription a bien été enregistrée et attend l’approbation du propriétaire ou d’un administrateur autorisé. Aucun accès au campus ne sera ouvert avant cette validation. Tu peux suivre son état avec ton identifiant, ton adresse e-mail et ton mot de passe.', 'success')
                     return redirect(url_for('track_registration', username=username))
             except sqlite3.IntegrityError:
                 c.rollback(); flash('Cet identifiant ou cette adresse e-mail est déjà utilisé. Choisis une autre valeur.', 'danger')
@@ -3254,7 +3260,19 @@ def login():
             flash('Ce compte est suspendu. Contacte le propriétaire.', 'danger')
         elif user['status']!='approved':
             _clear_login_failures(c,attempt_key)
-            flash('Ton compte attend encore l’approbation du propriétaire. Tu peux consulter le statut de ta demande séparément.', 'warning')
+            # Credentials were just verified by Supabase (or the legacy password
+            # hash). Show the application status without creating an active campus
+            # session or asking the user to authenticate a second time.
+            application = {
+                'username': user['username'],
+                'role_label': ROLES.get(user['requested_role'], user['requested_role']),
+                'status': user['status'],
+                'created_at': user['created_at'],
+                'approved_at': user['approved_at'],
+            }
+            return render_template('registration_tracking.html', application=application,
+                                   prefill_username=user['username'],
+                                   supabase_auth_enabled=supabase_auth_configured())
         elif user['role'] == 'owner' and owner_security_is_enabled(c, int(user['id'])):
             _clear_login_failures(c,attempt_key)
             if session.get('user_id') and session.get('auth_session_id'):

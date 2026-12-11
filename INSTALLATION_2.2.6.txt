@@ -1,0 +1,3 @@
+KALYTRON Learning 2.2.6 patch
+
+Extraire à la racine de votre dépôt, remplacer les fichiers correspondants, conserver impérativement .git. Lire docs/deploiement/INSCRIPTIONS_APPROBATION_ET_METERED_TURN_2_2_6.md.

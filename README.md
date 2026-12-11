@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.5.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.6.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -70,13 +70,17 @@ Le minuteur d’inactivité est désormais planifié en tranches compatibles ave
 
 ## Authentification Supabase et appels audio/vidéo
 
-Les erreurs d'inscription Supabase sont affichées avec leur cause exploitable (inscriptions désactivées, fournisseur e-mail désactivé, URL de redirection non autorisée, limite d'envoi d'e-mail, mot de passe faible, etc.). Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`. Pour les confirmations, `SUPABASE_REDIRECT_URL` doit contenir uniquement l'origine publique du site ; l'application construit `/login`. Cette URL doit aussi figurer dans Authentication → URL Configuration → Redirect URLs. Dans Supabase, activer « Allow new users to sign up » et le fournisseur Email si l'inscription par e-mail est souhaitée.
+Les inscriptions Supabase créent une demande locale au statut `pending`. La connexion et l’accès au campus restent bloqués jusqu’à approbation par le propriétaire ou un administrateur disposant de la permission adéquate. Pour éviter le blocage du mailer intégré Supabase (limite d’envoi), la confirmation d’e-mail n’est pas exigée par défaut : dans Supabase, activer « Allow new users to sign up » et le fournisseur Email, mais désactiver « Confirm Email ». Dans Render, supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`. Le contrôle d’accès du campus demeure obligatoire même après création du compte Auth. Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`.
 
 Les appels WebRTC peuvent utiliser le relais gratuit Metered Open Relay (quota annoncé de 20 Go TURN par mois) si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans configuration TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Consulter le tableau de bord Metered pour suivre le quota gratuit.
 
 
-## Authentification e-mail — version 2.2.5
+## Inscriptions sur approbation — version 2.2.6
 
-La confirmation de l’adresse e-mail est obligatoire par défaut (`SUPABASE_REQUIRE_EMAIL_CONFIRMATION=true`) et vérifiée au moment de chaque connexion avec le champ de confirmation renvoyé par Supabase Auth. Les écrans `Mot de passe oublié`, `Renvoyer la confirmation e-mail`, `Réinitialiser mon mot de passe` et `Sécurité du compte` sont ajoutés. Les liens de récupération redirigent vers `/reset-password`; les mots de passe sont mis à jour directement dans Supabase Auth avec le jeton temporaire, sans les stocker dans KALYTRON.
+Les nouvelles demandes Étudiant/Tuteur sont créées dans Supabase Auth puis inscrites dans la base du campus avec `users.status='pending'`. Elles restent sans accès aux pages protégées, cours, messages et appels jusqu'à leur approbation par le propriétaire ou un administrateur autorisé. L'utilisateur peut consulter l'état de sa demande depuis `/suivi-inscription` ou après une tentative de connexion avec les identifiants valides.
 
-Pour que les e-mails soient livrés à tous les utilisateurs, un SMTP personnalisé doit être configuré dans Supabase. Le guide `docs/deploiement/AUTH_EMAIL_SMTP_RECOVERY_2_2_5.md` décrit les paramètres Resend gratuits, les URL de redirection, les modèles de confirmation/récupération et les notifications de sécurité.
+Sans SMTP personnalisé, désactiver **Confirm Email** dans Supabase Authentication → Sign In / Providers → Email pour que la création de compte ne dépende pas d'un envoi d'e-mail. Garder **Allow new users to sign up** et le fournisseur Email activés. Le paramètre `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` doit être absent ou égal à `false`. La récupération de mot de passe continue d'utiliser les e-mails Auth Supabase et dépend donc des limites d'envoi configurées côté Supabase.
+
+## Relais TURN Metered Open Relay
+
+Pour activer le relais, configurer dans Render → `kalytron-learning-origin` → Environment : `METERED_APP_NAME` (nom de l'application Metered, sans `.metered.live`) et `METERED_TURN_API_KEY` (clé API du credential TURN). La clé est une variable secrète. Après sauvegarde, redéployer le service. Une fois connecté à KALYTRON, appeler `/api/live-calls/ice-servers` : le JSON doit contenir `turn_configured: true` et au moins une URL `turn:`/`turns:` avec `username` et `credential`. En cas de `false`, vérifier le nom d'application et la clé API du credential dans Metered. Le site garde STUN en secours si Metered n'est pas configuré.
