@@ -162,7 +162,16 @@ OWNER_PIN_MIN_LENGTH = 10
 # Supabase Auth is the identity provider when both public Auth settings are present.
 # The campus database continues to own application roles, approvals and learning data.
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
-SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '').strip()
+# Accept both Supabase's legacy anon key variable and the newer publishable-key name.
+SUPABASE_ANON_KEY = (os.environ.get('SUPABASE_ANON_KEY', '').strip()
+                     or os.environ.get('SUPABASE_PUBLISHABLE_KEY', '').strip())
+
+# Cloudflare Realtime TURN credentials are generated server-side and never sent to
+# the browser as a long-lived secret. The browser receives only expiring ICE credentials.
+TURN_KEY_ID = os.environ.get('TURN_KEY_ID', '').strip()
+TURN_KEY_API_TOKEN = os.environ.get('TURN_KEY_API_TOKEN', '').strip()
+_TURN_ICE_CACHE = {}
+_TURN_ICE_CACHE_LOCK = threading.Lock()
 
 
 def supabase_auth_configured():
@@ -181,7 +190,13 @@ def _supabase_auth_request(endpoint, payload):
     redirect_to = os.environ.get('SUPABASE_REDIRECT_URL', '').strip() or os.environ.get('APP_ORIGIN', '').strip()
     if endpoint.split('?', 1)[0] == 'signup' and redirect_to:
         from urllib.parse import quote
-        url += ('&' if '?' in url else '?') + 'redirect_to=' + quote(redirect_to.rstrip('/') + '/login', safe='')
+        parsed_redirect = urlsplit(redirect_to)
+        if parsed_redirect.scheme in {'https', 'http'} and parsed_redirect.netloc:
+            redirect_path = parsed_redirect.path.rstrip('/')
+            if not redirect_path.endswith('/login'):
+                redirect_path = (redirect_path + '/login') if redirect_path else '/login'
+            redirect_target = urlunsplit((parsed_redirect.scheme, parsed_redirect.netloc, redirect_path, '', ''))
+            url += ('&' if '?' in url else '?') + 'redirect_to=' + quote(redirect_target, safe='')
     body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
     req = Request(url, data=body, headers={
         'apikey': SUPABASE_ANON_KEY,
@@ -198,16 +213,33 @@ def _supabase_auth_request(endpoint, payload):
         except (ValueError, TypeError):
             details = {}
         message = str(details.get('msg') or details.get('message') or details.get('error_description') or details.get('error') or '')
+        code = str(details.get('code') or details.get('error_code') or '').strip().casefold()
         lowered = message.casefold()
-        if 'already registered' in lowered or 'already been registered' in lowered or 'user already exists' in lowered:
-            raise ValueError('Cette adresse e-mail possède déjà un compte Supabase.') from None
-        if 'not confirmed' in lowered or 'email not confirmed' in lowered:
+        # Give the person configuring the project an actionable cause instead of
+        # hiding every Supabase Auth rejection behind one generic error.
+        if code == 'signup_disabled' or 'signup is disabled' in lowered or 'signups are disabled' in lowered:
+            raise ValueError('Supabase bloque les nouvelles inscriptions : active « Allow new users to sign up » dans Authentication → Settings / General Configuration.') from None
+        if code == 'email_provider_disabled' or 'email provider is disabled' in lowered:
+            raise ValueError('Le fournisseur E-mail/Mot de passe est désactivé dans Supabase. Active-le dans Authentication → Sign In / Providers → Email.') from None
+        if code in {'redirect_url_not_allowed', 'bad_oauth_callback', 'validation_failed'} and ('redirect' in lowered or 'url' in lowered):
+            raise ValueError('Supabase refuse l’URL de confirmation. Ajoute https://kaly-s4rs.onrender.com/login dans Authentication → URL Configuration → Redirect URLs, puis configure SUPABASE_REDIRECT_URL avec https://kaly-s4rs.onrender.com dans Render.') from None
+        if code in {'email_address_invalid', 'email_invalid'} or 'invalid email' in lowered:
+            raise ValueError('Supabase considère cette adresse e-mail comme invalide. Vérifie son orthographe et son domaine.') from None
+        if code in {'over_email_send_rate_limit', 'email_rate_limit_exceeded'} or 'rate limit' in lowered or 'too many emails' in lowered:
+            raise ValueError('Supabase a limité temporairement les e-mails de confirmation. Réessaie plus tard ou configure un SMTP personnalisé dans Supabase.') from None
+        if code in {'email_exists', 'user_already_exists', 'identity_already_exists'} or 'already registered' in lowered or 'already been registered' in lowered or 'user already exists' in lowered:
+            raise ValueError('Cette adresse e-mail possède déjà un compte Supabase. Utilise la connexion ou une autre adresse.') from None
+        if code == 'email_not_confirmed' or 'not confirmed' in lowered or 'email not confirmed' in lowered:
             raise ValueError('Confirme ton adresse e-mail avant de te connecter.') from None
+        if code in {'weak_password', 'password_too_short'} or ('password' in lowered and ('weak' in lowered or 'short' in lowered)):
+            raise ValueError('Le mot de passe ne respecte pas les exigences configurées dans Supabase.') from None
+        if code in {'hook_rejected', 'hook_timeout', 'hook_timeout_after_retry'}:
+            raise ValueError('Un contrôle Auth Supabase (hook avant création) a refusé ou interrompu cette inscription. Vérifie Authentication → Hooks et les journaux Auth.') from None
         if 'invalid login credentials' in lowered or 'invalid credentials' in lowered:
             raise ValueError('Adresse e-mail ou mot de passe incorrect.') from None
-        if 'password' in lowered and ('weak' in lowered or 'short' in lowered):
-            raise ValueError('Le mot de passe ne respecte pas les exigences de Supabase.') from None
-        raise ValueError('Supabase Auth a refusé la demande. Vérifie les paramètres Auth du projet.') from None
+        detail = re.sub(r'(?i)(https?://|apikey|authorization|bearer)[^\s]*', '[détail masqué]', message).strip()[:220]
+        suffix = f' Détail Supabase{f" ({code})" if code else ""} : {detail}' if detail else (f' Code Supabase : {code}.' if code else '')
+        raise ValueError('Supabase Auth a refusé la demande.' + suffix) from None
     except (URLError, TimeoutError, OSError):
         raise RuntimeError('Supabase Auth est momentanément indisponible. Réessaie dans quelques instants.') from None
     try:
@@ -9794,6 +9826,72 @@ def _live_call_get_active(c, context, viewer_id):
             if part and part['status'] in ('invited','postponed','joined'):
                 return row
     return None
+
+
+def _fallback_ice_servers():
+    return [
+        {'urls': ['stun:stun.cloudflare.com:3478']},
+        {'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']},
+    ]
+
+
+def _cloudflare_turn_ice_servers(user_id):
+    """Return short-lived Cloudflare TURN ICE servers, cached briefly per user."""
+    if not TURN_KEY_ID or not TURN_KEY_API_TOKEN:
+        return None
+    cache_key = int(user_id)
+    now_ts = time.time()
+    with _TURN_ICE_CACHE_LOCK:
+        cached = _TURN_ICE_CACHE.get(cache_key)
+        if cached and cached[0] > now_ts + 60:
+            return cached[1]
+    endpoint = f'https://rtc.live.cloudflare.com/v1/turn/keys/{TURN_KEY_ID}/credentials/generate-ice-servers'
+    # The external identifier is pseudonymous; account IDs are not sent to Cloudflare.
+    tag = hashlib.sha256(f'{APP_SECRET}|turn-user|{cache_key}'.encode('utf-8')).hexdigest()[:24]
+    payload = json.dumps({'ttl': 43200, 'customIdentifier': f'kalytron-{tag}'}).encode('utf-8')
+    req = Request(endpoint, data=payload, headers={
+        'Authorization': f'Bearer {TURN_KEY_API_TOKEN}',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+    }, method='POST')
+    with urlopen(req, timeout=10) as response:
+        result = json.loads(response.read(256 * 1024).decode('utf-8'))
+    servers = result.get('iceServers') if isinstance(result, dict) else None
+    if not isinstance(servers, list) or not servers:
+        raise RuntimeError('Cloudflare TURN a renvoyé une liste ICE invalide.')
+    has_turn = any(
+        ('urls' in item and any(str(u).startswith(('turn:', 'turns:')) for u in (item['urls'] if isinstance(item['urls'], list) else [item['urls']])))
+        for item in servers if isinstance(item, dict)
+    )
+    if not has_turn:
+        raise RuntimeError('Cloudflare TURN n’a pas fourni de relais TURN utilisable.')
+    with _TURN_ICE_CACHE_LOCK:
+        _TURN_ICE_CACHE[cache_key] = (now_ts + 3600, servers)
+        if len(_TURN_ICE_CACHE) > 5000:
+            for key, value in list(_TURN_ICE_CACHE.items()):
+                if value[0] <= now_ts:
+                    _TURN_ICE_CACHE.pop(key, None)
+    return servers
+
+
+@app.route('/api/live-calls/ice-servers', methods=['GET'])
+@login_required
+def live_call_ice_servers_api():
+    """Issue ephemeral ICE credentials to an authenticated campus account only."""
+    response_data = {'ok': True, 'iceServers': _fallback_ice_servers(), 'turn_configured': False}
+    if TURN_KEY_ID and TURN_KEY_API_TOKEN:
+        try:
+            servers = _cloudflare_turn_ice_servers(g.user['id'])
+            if servers:
+                response_data.update({'iceServers': servers, 'turn_configured': True})
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, RuntimeError) as exc:
+            app.logger.warning('Cloudflare TURN credential generation failed (%s)', type(exc).__name__)
+            response_data['turn_error'] = 'Le relais TURN est temporairement indisponible.'
+    else:
+        response_data['turn_error'] = 'TURN n’est pas encore configuré dans les variables Render.'
+    response = jsonify(response_data)
+    response.headers['Cache-Control'] = 'no-store, private'
+    return response
 
 
 @app.route('/api/live-calls/context', methods=['GET', 'POST'])

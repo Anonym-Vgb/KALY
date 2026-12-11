@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.2.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.3.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -66,3 +66,10 @@ Aucune migration SQL ni nouvelle variable Render n’est requise. Remplacer les 
 ## Correctif 2.2.2 — Boucle de reconnexion
 
 Le minuteur d’inactivité est désormais planifié en tranches compatibles avec la limite JavaScript des navigateurs ; la durée restante est lue depuis le registre serveur des sessions. Une navigation vers `/login` pendant qu’un compte possède encore une session valide revient au tableau de bord. Les mises à jour de dernière activité sont validées immédiatement dans PostgreSQL. Remplacer les fichiers, conserver `.git`, créer un commit puis pousser vers GitHub. Aucun SQL supplémentaire ni variable Render n’est nécessaire.
+
+
+## Authentification Supabase et appels audio/vidéo
+
+Les erreurs d'inscription Supabase sont affichées avec leur cause exploitable (inscriptions désactivées, fournisseur e-mail désactivé, URL de redirection non autorisée, limite d'envoi d'e-mail, mot de passe faible, etc.). Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`. Pour les confirmations, `SUPABASE_REDIRECT_URL` doit contenir uniquement l'origine publique du site ; l'application construit `/login`. Cette URL doit aussi figurer dans Authentication → URL Configuration → Redirect URLs. Dans Supabase, activer « Allow new users to sign up » et le fournisseur Email si l'inscription par e-mail est souhaitée.
+
+Les appels WebRTC utilisent désormais les serveurs ICE Cloudflare Realtime TURN si `TURN_KEY_ID` et `TURN_KEY_API_TOKEN` sont configurés dans Render. Le serveur génère des identifiants TURN temporaires (12 h) après authentification ; le secret durable n'est jamais transmis au navigateur. Sans ces deux secrets, le site conserve le mode STUN direct, qui peut échouer sur des réseaux mobiles ou des NAT restrictifs. Cloudflare facture l'usage TURN autonome selon son tarif Realtime en vigueur : vérifier le tableau de bord avant d'activer pour un grand nombre de réunions.

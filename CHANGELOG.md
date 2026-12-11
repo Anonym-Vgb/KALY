@@ -519,3 +519,12 @@
 - Une visite de `/login` avec une session déjà authentifiée renvoie au tableau de bord au lieu d’afficher la connexion au-dessus de l’application.
 - Les redirections de réauthentification sont centralisées et protégées contre les déclenchements multiples.
 - Aucun changement de schéma SQL ni de secret d’environnement requis.
+
+
+## 2.2.3 — Auth Supabase diagnostiquée et WebRTC avec TURN
+
+- Les refus d'inscription Supabase distinguent les causes courantes et exposent le code/détail non sensible au lieu d'un message générique. La clé `SUPABASE_PUBLISHABLE_KEY` est aussi acceptée en remplacement de `SUPABASE_ANON_KEY`. La redirection d'inscription est normalisée vers `/login`.
+- Ajout d'une route authentifiée `/api/live-calls/ice-servers`. Elle génère côté serveur des identifiants Cloudflare Realtime TURN temporaires et ne transmet jamais la clé TURN permanente au navigateur.
+- L'interface appelle l'API ICE avant une session, utilise les relais TURN si disponibles, signale quand TURN n'est pas configuré et améliore les messages d'état.
+- Les pistes audio et vidéo distantes sont assemblées dans un seul MediaStream par participant ; une commande « Activer le son » est proposée si le navigateur bloque la lecture automatique.
+- Aucun changement de schéma SQL. Ajouter `TURN_KEY_ID` et `TURN_KEY_API_TOKEN` dans Render après création d'une clé dans Cloudflare Realtime > TURN Server.

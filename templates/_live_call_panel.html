@@ -3,6 +3,7 @@
   data-context-id="{{ live_call_context_id }}"
   data-current-user-id="{{ current_user.id }}"
   data-context-api="{{ url_for('live_call_context_api') }}"
+  data-ice-servers-api="{{ url_for('live_call_ice_servers_api') }}"
   data-signals-url-template="{{ url_for('live_call_signals_api', call_id=999999) }}"
   data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999) }}"
   data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999) }}"
@@ -14,6 +15,7 @@
     <div class="live-call-title"><h2>Appels audio et vidéo</h2><p>En direct, sans enregistrement des conversations.</p></div>
     <span class="live-call-status-chip" data-live-call-badge>Prêt</span>
   </header>
+  <p class="live-call-network-status" data-live-call-network-status role="status">Vérification de la connexion audio/vidéo…</p>
   <div class="live-call-create" data-live-call-create>
     {% if live_call_candidates %}
     <details class="live-call-invite-picker" {% if live_call_context_type in ['direct','tutor_session'] %}open{% endif %}>
