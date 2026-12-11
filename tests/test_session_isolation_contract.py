@@ -25,3 +25,18 @@ def test_tabs_and_devices_use_cookie_sessions_without_tab_query_tokens():
 
 def test_login_page_explains_shared_link_isolation():
     assert "Un lien partagé ouvre la page demandée, pas le compte de la personne qui l’a envoyé." in AUTH
+
+
+def test_long_session_timers_are_chunked_below_browser_timeout_limit():
+    base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+    assert "MAX_SAFE_TIMEOUT_MS=2000000000" in base
+    assert "inactivityDeadline=Date.now()+milliseconds" in base
+    assert "Math.min(left,MAX_SAFE_TIMEOUT_MS)" in base
+    assert "setTimeout(()=>window.location.replace(loginUrl),milliseconds)" not in base
+
+def test_login_get_redirects_an_already_authenticated_user_to_the_app():
+    assert "if request.method == 'GET' and g.user and g.user['status'] == 'approved':" in APP
+
+def test_session_activity_is_committed_to_the_database():
+    assert "get_db().commit()" in APP[APP.index("def session_activity_ping():"):APP.index("@app.route('/api/presence/heartbeat'")]
+    assert "get_db().commit()" in APP[APP.index("activity_at = time.time()", APP.index("def load_user_and_check_csrf")):APP.index("if g.user is not None and g.user['role'] != 'owner'")]

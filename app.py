@@ -1763,6 +1763,9 @@ def load_user_and_check_csrf():
                     session['auth_last_activity_at'] = activity_at
                     get_db().execute('UPDATE auth_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
                                      (activity_at, int(auth_user_id), str(sid)))
+                    # Persist the device activity immediately. Without this commit,
+                    # teardown closes the connection and may roll the update back;
+                    # the live-stream validator would then see a stale timestamp.
                     get_db().commit()
 
     if g.user is not None and g.user['role'] != 'owner':
@@ -2740,7 +2743,21 @@ def inject_globals():
     guide = _guide_for_role(user['role']) if user and user['status']=='approved' else None
     active_disciplinary_cases = bool(user and user['status']=='approved' and get_db().execute("SELECT 1 FROM disciplinary_cases WHERE user_id=? AND status IN ('summoned','responded') LIMIT 1",(user['id'],)).fetchone())
     first_visit = bool(user and user['status']=='approved' and not user['onboarding_completed_at'] and request.endpoint != 'onboarding_guide')
-    remaining = max(0, int(SESSION_TTL_SECONDS - (time.time() - float(session.get('auth_last_activity_at', session.get('auth_started_at', time.time())))))) if user and session.get('auth_started_at') is not None else None
+    # The database is authoritative across tabs/devices and parallel requests.
+    # Do not derive the inactivity countdown from a potentially stale signed cookie.
+    remaining = None
+    if user and user['status'] == 'approved':
+        auth_sid = session.get('auth_session_id')
+        auth_row = (get_db().execute(
+            'SELECT started_at,last_activity_at FROM auth_sessions WHERE user_id=? AND session_id=?',
+            (int(user['id']), str(auth_sid or ''))
+        ).fetchone() if auth_sid else None)
+        if auth_row:
+            try:
+                last_activity = float(auth_row['last_activity_at'] or auth_row['started_at'])
+                remaining = max(0, int(SESSION_TTL_SECONDS - (time.time() - last_activity)))
+            except (TypeError, ValueError):
+                remaining = 0
     return {'current_user': user, 'current_year': datetime.now().year, 'unread_notifications': unread, 'unread_messages': unread_messages, 'onboarding_guide': guide, 'show_onboarding': first_visit, 'session_remaining_seconds': remaining, 'session_ttl_seconds': SESSION_TTL_SECONDS, 'active_disciplinary_cases': active_disciplinary_cases, 'commercial_mode': setting_int('commercial_mode',0)==1, 'token_price_fcfa': setting_int('token_price_fcfa',100), 'orange_money_number': setting_value('orange_money_number','54513398'), 'student_exchange_fee_percent': setting_value('student_exchange_fee_percent','0'), 'tutor_exchange_fee_percent': setting_value('tutor_exchange_fee_percent','5'), 'tutor_session_evaluation_min_questions': setting_int('tutor_session_evaluation_min_questions',5), 'tutor_session_homework_min_questions': setting_int('tutor_session_homework_min_questions',10)}
 
 def login_required(fn):
@@ -3154,6 +3171,8 @@ def _clear_login_failures(c, attempt_key):
 
 @app.route('/login', methods=['GET','POST'])
 def login():
+    if request.method == 'GET' and g.user and g.user['status'] == 'approved':
+        return redirect(safe_redirect_target(request.args.get('next')))
     if request.method=='POST':
         username=request.form.get('username','').strip().lower(); password=request.form.get('password','')
         c=get_db(); attempt_key=_login_attempt_key(username); retry_after=_login_blocked_seconds(c,attempt_key)
@@ -4424,7 +4443,13 @@ def admin_monitoring_data():
 @login_required
 def session_activity_ping():
     """Keep the account active only when the user actually interacts with the page."""
-    session['auth_last_activity_at'] = time.time()
+    activity_at = time.time()
+    session['auth_last_activity_at'] = activity_at
+    sid = session.get('auth_session_id')
+    if sid:
+        get_db().execute('UPDATE auth_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
+                         (activity_at, int(g.user['id']), str(sid)))
+        get_db().commit()
     remaining = max(0, int(SESSION_TTL_SECONDS - 0.25))
     response = jsonify({'ok': True, 'remaining_seconds': remaining, 'server_time': now()})
     response.headers['Cache-Control'] = 'no-store'

@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.1.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.2.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -61,3 +61,8 @@ de l'hébergeur, jamais dans le dépôt.
 Cette version retire le contrôle historique par onglet qui pouvait renvoyer plusieurs fois vers la connexion en imbriquant le paramètre `next`. Les URL ne contiennent plus de marqueur `tab_session`; les médias et les API reposent sur le cookie de session sécurisé et sur leurs contrôles d’accès serveur. Les destinations de retour sont nettoyées des anciens marqueurs et plafonnées à 1 800 caractères pour rester sous la limite de ligne de requête de l’hébergeur.
 
 Aucune migration SQL ni nouvelle variable Render n’est requise. Remplacer les fichiers de l’application, conserver `.git`, faire un commit puis pousser vers GitHub. Après le redéploiement, ouvrir l’adresse racine du site (par exemple `https://kaly-s4rs.onrender.com/`) dans un nouvel onglet, et non l’ancienne longue adresse contenant `?next=`.
+
+
+## Correctif 2.2.2 — Boucle de reconnexion
+
+Le minuteur d’inactivité est désormais planifié en tranches compatibles avec la limite JavaScript des navigateurs ; la durée restante est lue depuis le registre serveur des sessions. Une navigation vers `/login` pendant qu’un compte possède encore une session valide revient au tableau de bord. Les mises à jour de dernière activité sont validées immédiatement dans PostgreSQL. Remplacer les fichiers, conserver `.git`, créer un commit puis pousser vers GitHub. Aucun SQL supplémentaire ni variable Render n’est nécessaire.

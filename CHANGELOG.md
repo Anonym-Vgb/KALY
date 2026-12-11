@@ -509,3 +509,13 @@
 - Nettoyage des anciens marqueurs dans les URL de retour et rejet des destinations de plus de 1 800 caractères ou pointant vers une boucle de connexion.
 - Aucun changement au schéma SQL, aux secrets Render ou aux données enregistrées.
 - Validation : compilation Python, JavaScript du Service Worker et 127 tests automatisés statiques réussis. Les tests d’intégration Flask n’ont pas pu être lancés dans l’environnement de préparation, où Flask n’est pas installé.
+
+
+## 2.2.2 — Correctif boucle de reconnexion (11 décembre 2026)
+
+- Correction du minuteur de session de 30 jours : les navigateurs imposent une limite d’environ 24,8 jours aux appels `setTimeout`; les durées longues sont maintenant planifiées par tranches sûres.
+- La durée restante affichée est calculée à partir de l’enregistrement serveur PostgreSQL, et non d’un cookie qui peut être périmé après des requêtes parallèles.
+- Les activités authentifiées et le ping d’activité sont explicitement validés en base pour conserver un temps d’inactivité cohérent entre appareils.
+- Une visite de `/login` avec une session déjà authentifiée renvoie au tableau de bord au lieu d’afficher la connexion au-dessus de l’application.
+- Les redirections de réauthentification sont centralisées et protégées contre les déclenchements multiples.
+- Aucun changement de schéma SQL ni de secret d’environnement requis.

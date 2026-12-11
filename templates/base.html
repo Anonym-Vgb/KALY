@@ -275,6 +275,13 @@
  const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');
  {% if current_user and current_user.status=='approved' %}
  const loginUrl={{ url_for('login')|tojson }};
+ const loginPath=new URL(loginUrl,window.location.origin).pathname;
+ const requireLogin=()=>{
+   if(window.__campusReauthRedirecting || window.location.pathname===loginPath)return;
+   window.__campusReauthRedirecting=true;
+   window.location.replace(loginUrl);
+ };
+ window.CampusRequireLogin=requireLogin;
  const baseFetch=window.fetch.bind(window);
  window.__campusMutationPendingCount=0;window.__campusLastMutationAt=0;
  window.fetch=function(input,init){
@@ -283,7 +290,10 @@
    const mutating=target===window.location.origin&&['POST','PUT','PATCH','DELETE'].includes(method);
    if(mutating){window.__campusMutationPendingCount++;window.__campusLastMutationAt=Date.now();}
    return baseFetch(input,opts).then(response=>{
-     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)window.location.replace(loginUrl);}).catch(()=>{});}
+     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)requireLogin();}).catch(()=>{});}
+     else if(response.redirected){
+       try{if(new URL(response.url,window.location.origin).pathname===loginPath)requireLogin();}catch(_){}
+     }
      return response;
    }).finally(()=>{if(mutating){window.__campusMutationPendingCount=Math.max(0,window.__campusMutationPendingCount-1);window.__campusLastMutationAt=Date.now();}});
  };
@@ -302,7 +312,7 @@
    liveSource.addEventListener('open',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('ready',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('change',event=>{let data={topic:'site'};try{data=JSON.parse(event.data)||data;}catch(_){};window.dispatchEvent(new CustomEvent('campus:live-change',{detail:data}));for(const item of Array.from(liveListeners)){try{if(item.topics==='*'||item.topics.includes(data.topic))item.callback(data);}catch(e){console.warn('Campus live subscriber error',e);}}});
-   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session…');window.location.replace(loginUrl);});
+   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session à renouveler');requireLogin();});
    liveSource.addEventListener('error',()=>updateLiveStatus('reconnecting','Reconnexion…'));
  }catch(error){updateLiveStatus('reconnecting','Polling secours');}
  window.CampusLive={
@@ -545,11 +555,27 @@
   const loginUrl={{ url_for('login', expired='1')|tojson }};
   const activityUrl={{ url_for('session_activity_ping')|tojson }};
   const csrf={{ csrf_token()|tojson }};
-  let timer=null, lastSent=0, sending=false;
+  let timer=null, lastSent=0, sending=false, inactivityDeadline=0;
+  // Browser timers are signed 32-bit values. A 30-day timeout exceeds the
+  // ~24.8-day browser limit and can fire immediately, causing a login loop.
+  // Re-check the absolute deadline in safe chunks; this also handles sleeping tabs.
+  const MAX_SAFE_TIMEOUT_MS=2000000000;
+  function requireLogin(){
+    if(window.CampusRequireLogin){window.CampusRequireLogin();return;}
+    if(window.__campusReauthRedirecting || window.location.pathname===new URL(loginUrl,window.location.origin).pathname)return;
+    window.__campusReauthRedirecting=true;
+    window.location.replace(loginUrl);
+  }
   function setRemaining(seconds){
     const milliseconds=Math.max(0, Number(seconds||0)*1000);
+    inactivityDeadline=Date.now()+milliseconds;
     if(timer)clearTimeout(timer);
-    timer=setTimeout(()=>window.location.replace(loginUrl),milliseconds);
+    function checkDeadline(){
+      const left=Math.max(0,inactivityDeadline-Date.now());
+      if(left<=0){requireLogin();return;}
+      timer=setTimeout(checkDeadline,Math.min(left,MAX_SAFE_TIMEOUT_MS));
+    }
+    checkDeadline();
   }
   window.vcResetSessionLogoutTimer=setRemaining;
   setRemaining({{ session_remaining_seconds|int }});
@@ -561,7 +587,7 @@
     sending=true;lastSent=now;
     try{
       const r=await fetch(activityUrl,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrf},body:JSON.stringify({_csrf:csrf}),cache:'no-store',keepalive:true});
-      if(r.status===401){window.location.replace(loginUrl);return;}
+      if(r.status===401){requireLogin();return;}
       if(r.ok){const data=await r.json();setRemaining(Number.isFinite(Number(data.remaining_seconds))?Number(data.remaining_seconds):{{ session_ttl_seconds|int }});}
     }catch(_){/* The server still enforces expiry on the next protected request. */}
     finally{sending=false;}
