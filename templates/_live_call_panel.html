@@ -6,6 +6,7 @@
   data-signals-url-template="{{ url_for('live_call_signals_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
   data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
   data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+  data-annotations-url-template="{{ url_for('live_call_annotations_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
   data-csrf="{{ csrf_token() }}"
   data-tab-session="{{ session.get('auth_tab_session','') }}">
   <header class="live-call-heading">
@@ -39,15 +40,25 @@
   </div>
   <div class="live-call-live" data-live-call-live hidden>
     <div class="live-call-callbar"><div><strong data-live-call-state>En attente des participants…</strong><span data-live-call-duration>00:00</span></div>
-      <div class="actions"><button class="button secondary small" type="button" data-live-call-resume hidden>Reprendre l’appel</button><button class="button secondary small" type="button" data-live-call-mute disabled>Couper le micro</button><button class="button secondary small" type="button" data-live-call-camera disabled hidden>Désactiver la caméra</button><button class="button danger-button small" type="button" data-live-call-end disabled>Raccrocher</button></div>
+      <div class="actions"><button class="button secondary small" type="button" data-live-call-resume hidden>Reprendre l’appel</button><button class="button secondary small" type="button" data-live-call-mute disabled>Couper le micro</button><button class="button secondary small" type="button" data-live-call-camera disabled hidden>Désactiver la caméra</button>{% if live_call_context_type == 'tutor_session' and current_user.role in ['teacher','admin','owner'] %}<button class="button primary small" type="button" data-live-call-screen disabled>Partager mon écran</button>{% endif %}<button class="button secondary small" type="button" data-live-call-annotate disabled>✎ Annoter</button><button class="button secondary small" type="button" data-live-call-undo disabled>↶ Annuler</button><button class="button secondary small" type="button" data-live-call-clear disabled>Effacer les annotations</button><button class="button danger-button small" type="button" data-live-call-end disabled>Raccrocher</button></div>
     </div>
     <div class="live-call-roster" data-live-call-roster aria-live="polite"></div>
-    <div class="live-call-media-grid" data-live-call-media-grid>
-      <div class="live-call-media-tile live-call-local-tile" data-live-call-local-tile hidden><video data-live-call-local-video autoplay muted playsinline></video><span>Toi · aperçu local</span></div>
-      <div class="live-call-remote-media" data-live-call-remote-media></div>
+    <div class="live-class-tools" data-live-class-tools>
+      <label>Outil <select data-live-call-tool aria-label="Outil d’annotation"><option value="pen">Stylo libre</option><option value="marker">Surligneur</option><option value="line">Ligne droite</option><option value="arrow">Flèche</option><option value="eraser">Gomme</option><option value="text">Texte</option></select></label>
+      <label>Couleur <input type="color" data-live-call-color value="#e63946" aria-label="Couleur du stylo"></label>
+      <label>Épaisseur / taille <input type="range" data-live-call-width min="1" max="18" value="4" aria-label="Épaisseur du trait ou taille du texte"></label>
+      <label class="live-call-text-input">Texte à placer <input type="text" data-live-call-text maxlength="180" placeholder="Saisis une consigne…" aria-label="Texte à placer sur la présentation"></label>
+      <span class="fineprint">Active « Annoter », choisis un outil et dessine ou clique sur l’écran pour placer un texte. Le partage d’écran est réservé au formateur ; les annotations sont visibles par les participants de la séance.</span>
+    </div>
+    <div class="live-call-stage" data-live-call-stage>
+      <div class="live-call-media-grid" data-live-call-media-grid>
+        <div class="live-call-media-tile live-call-local-tile" data-live-call-local-tile data-user-id="{{ current_user.id }}" hidden><video data-live-call-local-video autoplay muted playsinline></video><span>Toi · aperçu local</span></div>
+        <div class="live-call-remote-media" data-live-call-remote-media></div>
+      </div>
+      <canvas class="live-call-annotation-canvas" data-live-call-annotation aria-label="Zone d’annotation partagée"></canvas>
     </div>
   </div>
-  <p class="live-call-privacy"><span aria-hidden="true">🔒</span> Le site n’enregistre pas les appels audio/vidéo. Le serveur conserve uniquement les participants, le mode, les heures et les durées. Pour un contrôle professionnel, le propriétaire peut rejoindre explicitement un appel en supervision visible : son nom apparaît dans la liste des participants et une notification est envoyée. Autorise ton micro ou ta caméra seulement si tu souhaites participer.</p>
+  <p class="live-call-privacy"><span aria-hidden="true">🔒</span> Le site n’enregistre pas les appels audio/vidéo. Les traits et textes d’annotation sont partagés uniquement pendant l’appel puis supprimés à sa clôture. Le serveur conserve les participants, le mode, les heures et les durées. Pour un contrôle professionnel, le propriétaire peut rejoindre explicitement un appel en supervision visible : son nom apparaît dans la liste des participants et une notification est envoyée. Autorise ton micro ou ta caméra seulement si tu souhaites participer.</p>
   <details class="live-call-history-wrap"><summary>Historique de mes appels dans cet espace</summary><div class="live-call-history" data-live-call-history><p class="muted">Chargement de l’historique…</p></div></details>
   <div class="live-call-error" data-live-call-error role="status" hidden></div>
 </section>

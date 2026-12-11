@@ -1,3 +1,13 @@
+# 2.2.0 — Tutorat live collaboratif et connexion multi-appareils
+
+- Ajout du partage d’écran WebRTC dans les séances de tutorat vidéo (bouton réservé au formateur, aux administrateurs et au propriétaire).
+- Ajout d’un calque d’annotation synchronisé : stylo libre, surligneur, gomme, ligne, flèche, texte placé sur la présentation, annulation du dernier élément et effacement global.
+- Les annotations sont accessibles uniquement aux participants effectivement présents dans l’appel et sont supprimées à la clôture de l’appel ; aucun flux audio/vidéo n’est enregistré.
+- Passage à des sessions d’authentification indépendantes par appareil : plusieurs téléphones, tablettes et ordinateurs peuvent utiliser le même compte sans se déconnecter entre eux.
+- Durée standard d’inactivité de 30 jours, configurable avec `VAGABOND_SESSION_TTL_DAYS` (entre 1 et 90 jours).
+- Migration automatique des anciennes sessions à usage unique vers `auth_sessions`, sans supprimer les comptes ni les données métier.
+- Les données validées et enregistrées dans PostgreSQL sont communes à tous les appareils ; les brouillons non enregistrés, le stockage local du navigateur et les fichiers conservés dans le `/tmp` éphémère de Render ne sont pas garantis synchronisés/durables.
+
 # Mise à jour — KALYTRON INFO BF et Web Push
 
 - Ajout d’un fil d’actualités centré sur le Burkina Faso (LeFaso.net, Burkina24, Sidwaya, AIB et Editions Le Pays).
@@ -479,3 +489,13 @@
 - File de traitement propriétaire accessible depuis le centre de commandement, avec filtres, réponse directe et indicateurs des demandes ouvertes sur la page Fidélisation & activité.
 - Styles responsive et prise en charge du thème sombre pour l’assistance.
 - Limite de validation : tests statiques/Jinja et compilation Python réalisés ; tests d’intégration Flask et test navigateur réel restent à effectuer avant ouverture publique.
+
+## 2.2.0 — Sessions multi-appareils et classe virtuelle collaborative
+
+- Autorisation de connexions simultanées du même compte sur plusieurs téléphones, tablettes et ordinateurs.
+- Sessions indépendantes par appareil, cookies persistants et expiration après 30 jours d’inactivité.
+- Suppression du contrôle qui forçait une reconnexion après une connexion sur un autre appareil ou un nouvel onglet.
+- Les données enregistrées dans PostgreSQL restent communes à tous les appareils.
+- Ajout du partage d’écran pour le formateur pendant les sessions de tutorat en mode vidéo.
+- Ajout d’un tableau d’annotation partagé : stylo, surligneur, gomme, couleur, épaisseur et effacement synchronisé.
+- Les annotations sont limitées aux participants authentifiés de l’appel et sont purgées à la fin de la session.

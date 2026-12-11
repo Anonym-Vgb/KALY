@@ -34,7 +34,7 @@ def _live_topic_for_statement(statement: str):
         return None
     table = match.group(1).lower()
     # High-frequency maintenance/auth tables should not cause page-wide refreshes.
-    if table in {"login_sessions", "owner_pin_attempts", "registration_status_checks",
+    if table in {"login_sessions", "auth_sessions", "owner_pin_attempts", "registration_status_checks",
                  "app_settings", "push_subscriptions", "notification_preferences"}:
         return None
     if table.startswith("live_call"):

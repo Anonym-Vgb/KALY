@@ -29,6 +29,8 @@ services:
         value: '160'
       - key: VAGABOND_UPLOADS_DIR
         value: /tmp/vagabond_city/uploads
+      - key: VAGABOND_SESSION_TTL_DAYS
+        value: '30'
       - key: VAGABOND_HTTPS
         value: "1"
       - key: VAGABOND_TRUST_PROXY

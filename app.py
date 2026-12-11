@@ -28,9 +28,14 @@ if not APP_SECRET:
     if secret_file.exists(): APP_SECRET = secret_file.read_text(encoding='utf-8').strip()
     else:
         APP_SECRET = secrets.token_urlsafe(48); secret_file.write_text(APP_SECRET, encoding='utf-8')
-# Authenticated sessions expire after five minutes without genuine user activity.
-# A live tutoring room extends activity only through its explicit page heartbeat.
-SESSION_TTL_SECONDS = 5 * 60
+# Standard persistent account sessions: independent per device, with a configurable idle limit.
+# Default 30 days; clamp the setting to a safe 1–90 day range.
+try:
+    SESSION_TTL_DAYS = int(os.environ.get('VAGABOND_SESSION_TTL_DAYS', '30'))
+except (TypeError, ValueError):
+    SESSION_TTL_DAYS = 30
+SESSION_TTL_DAYS = max(1, min(90, SESSION_TTL_DAYS))
+SESSION_TTL_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60
 try:
     _MAX_REQUEST_MB = int(os.environ.get('VAGABOND_MAX_CONTENT_LENGTH_MB', '160'))
 except (TypeError, ValueError):
@@ -370,9 +375,10 @@ def init_db():
       account_archived INTEGER NOT NULL DEFAULT 0 CHECK(account_archived IN (0,1)),
       account_archived_at TEXT DEFAULT '', account_archived_by INTEGER, account_archived_reason TEXT NOT NULL DEFAULT '',
       account_archived_previous_status TEXT NOT NULL DEFAULT '');
-    CREATE TABLE IF NOT EXISTS login_sessions(
-      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-      session_id TEXT NOT NULL, started_at REAL NOT NULL, last_activity_at REAL NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS auth_sessions(
+      session_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      started_at REAL NOT NULL, last_activity_at REAL NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_activity ON auth_sessions(user_id,last_activity_at);
     CREATE TABLE IF NOT EXISTS login_attempt_limits(
       attempt_key TEXT PRIMARY KEY, failed_attempts INTEGER NOT NULL DEFAULT 0,
       window_started_at TEXT NOT NULL, blocked_until TEXT DEFAULT '', updated_at TEXT NOT NULL);
@@ -760,6 +766,12 @@ def init_db():
       sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       signal_type TEXT NOT NULL CHECK(signal_type IN ('offer','answer','candidate')), payload_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_live_call_signals_target ON live_call_signals(call_id,recipient_id,id);
+    CREATE TABLE IF NOT EXISTS live_call_annotations(
+      id INTEGER PRIMARY KEY, call_id INTEGER NOT NULL REFERENCES live_calls(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      annotation_type TEXT NOT NULL CHECK(annotation_type IN ('stroke','text','undo','clear','share_start','share_stop')),
+      payload_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_live_call_annotations_target ON live_call_annotations(call_id,id);
     CREATE TABLE IF NOT EXISTS live_call_supervision(
       id INTEGER PRIMARY KEY, call_id INTEGER NOT NULL REFERENCES live_calls(id) ON DELETE CASCADE,
       supervisor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -891,10 +903,20 @@ def init_db():
       ('chat_text_cleanup_enabled','1'),('chat_message_retention_days','30'),
       ('chat_cleanup_last_run','2000-01-01T00:00:00+00:00'),('maintenance_mode','0'),('maintenance_message','Le campus est temporairement en maintenance. Réessaie un peu plus tard.')])
     # Forward-compatible schema migration for existing installations.
-    login_session_columns={row[1] for row in conn.execute('PRAGMA table_info(login_sessions)').fetchall()}
-    if 'last_activity_at' not in login_session_columns:
-        conn.execute('ALTER TABLE login_sessions ADD COLUMN last_activity_at REAL NOT NULL DEFAULT 0')
-        conn.execute('UPDATE login_sessions SET last_activity_at=started_at WHERE last_activity_at=0')
+    # Upgrade the former one-session-per-account registry to a per-device registry.
+    # Keep the old table untouched for rollback; copy any active legacy row once.
+    legacy_login_session_columns={row[1] for row in conn.execute('PRAGMA table_info(login_sessions)').fetchall()}
+    if legacy_login_session_columns:
+        if 'last_activity_at' not in legacy_login_session_columns:
+            conn.execute('ALTER TABLE login_sessions ADD COLUMN last_activity_at REAL NOT NULL DEFAULT 0')
+            conn.execute('UPDATE login_sessions SET last_activity_at=started_at WHERE last_activity_at=0')
+        legacy_rows=conn.execute('SELECT session_id,user_id,started_at,last_activity_at FROM login_sessions').fetchall()
+        for legacy_row in legacy_rows:
+            conn.execute('INSERT INTO auth_sessions(session_id,user_id,started_at,last_activity_at) VALUES(?,?,?,?) ON CONFLICT(session_id) DO NOTHING',
+                         (str(legacy_row['session_id']),int(legacy_row['user_id']),float(legacy_row['started_at']),float(legacy_row['last_activity_at'] or legacy_row['started_at'])))
+        # Clear the legacy source after copying: otherwise a later restart could
+        # resurrect a revoked legacy browser cookie into the new registry.
+        conn.execute('DELETE FROM login_sessions')
     user_columns={row[1] for row in conn.execute('PRAGMA table_info(users)').fetchall()}
     if 'onboarding_completed_at' not in user_columns:
         conn.execute('ALTER TABLE users ADD COLUMN onboarding_completed_at TEXT')
@@ -1460,63 +1482,50 @@ def _with_tab_token(target, token):
 
 
 def activate_login_session(user_id, tab_token=None):
-    """Start one account session, or reuse it only from the same active browser session.
+    """Create or reuse an authenticated session independently for each device/browser.
 
-    An unexpired session on another device is never replaced. The write lock makes the
-    check-and-create operation atomic so simultaneous login requests cannot both win.
-    Returns the session ID on success, or None when another active session owns the account.
+    A login from a phone, tablet or computer never invalidates another device.
+    Tabs in one browser share the same secure cookie and therefore the same session.
     """
     c = get_db()
     current_user_id = session.get('user_id')
     current_sid = session.get('auth_session_id')
-    current_tab_token = session.get('auth_tab_session')
     started = time.time()
     c.execute('BEGIN IMMEDIATE')
-    active = c.execute('SELECT session_id,started_at,last_activity_at FROM login_sessions WHERE user_id=?',
-                       (int(user_id),)).fetchone()
+    c.execute('DELETE FROM auth_sessions WHERE last_activity_at<?', (started - SESSION_TTL_SECONDS,))
+
+    active = None
+    if current_user_id and int(current_user_id) == int(user_id) and current_sid:
+        active = c.execute('SELECT session_id,started_at,last_activity_at FROM auth_sessions WHERE user_id=? AND session_id=?',
+                           (int(user_id), str(current_sid))).fetchone()
 
     if active:
         try:
             last_seen = float(active['last_activity_at'] or active['started_at'])
         except (TypeError, ValueError):
             last_seen = 0
-        active_expired = not last_seen or started - last_seen >= SESSION_TTL_SECONDS
-        same_session = (int(current_user_id or 0) == int(user_id) and bool(current_sid) and
-                        secrets.compare_digest(str(active['session_id']), str(current_sid)))
-        same_tab = (same_session and _valid_tab_token(current_tab_token) and _valid_tab_token(tab_token) and
-                    secrets.compare_digest(str(current_tab_token), str(tab_token)))
-        if not active_expired and not same_tab:
-            c.rollback()
-            return None
-        if active_expired:
-            c.execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',
-                      (int(user_id), active['session_id']))
-        elif same_tab:
-            # Re-authentication in the already-bound tab reuses the original session.
-            # A different tab gets a different nonce and must not evict this tab.
-            c.execute('UPDATE login_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
-                      (started, int(user_id), current_sid))
+        if last_seen and started - last_seen < SESSION_TTL_SECONDS:
+            c.execute('UPDATE auth_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
+                      (started, int(user_id), str(current_sid)))
             c.commit()
             session['user_id'] = int(user_id)
             session['auth_session_id'] = str(current_sid)
-            session['auth_tab_session'] = current_tab_token
+            session.setdefault('auth_tab_session', secrets.token_urlsafe(32))
             session['auth_last_activity_at'] = started
             session.setdefault('auth_started_at', started)
-            session.permanent = False
+            session.permanent = True
             csrf_token()
             return str(current_sid)
+        c.execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?', (int(user_id), str(current_sid)))
 
-    # If this browser is explicitly switching to a different account, release its old
-    # server-side session only when the cookie still carries that exact session ID.
+    # If the browser is switching accounts, revoke only this browser's previous session.
     if current_user_id and int(current_user_id) != int(user_id) and current_sid:
-        c.execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',
+        c.execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?',
                   (int(current_user_id), str(current_sid)))
 
     sid = secrets.token_urlsafe(40)
     safe_tab_token = tab_token if _valid_tab_token(tab_token) else secrets.token_urlsafe(32)
-    c.execute('INSERT INTO login_sessions(user_id,session_id,started_at,last_activity_at) VALUES(?,?,?,?) '
-              'ON CONFLICT(user_id) DO UPDATE SET session_id=excluded.session_id, '
-              'started_at=excluded.started_at,last_activity_at=excluded.last_activity_at',
+    c.execute('INSERT INTO auth_sessions(user_id,session_id,started_at,last_activity_at) VALUES(?,?,?,?)',
               (int(user_id), sid, started, started))
     c.commit()
     session.clear()
@@ -1525,9 +1534,10 @@ def activate_login_session(user_id, tab_token=None):
     session['auth_tab_session'] = safe_tab_token
     session['auth_started_at'] = started
     session['auth_last_activity_at'] = started
-    session.permanent = False
+    session.permanent = True
     csrf_token()
     return sid
+
 
 app.jinja_env.globals['csrf_token'] = csrf_token
 app.jinja_env.globals['shared_media_url'] = shared_media_url
@@ -1715,7 +1725,7 @@ def load_user_and_check_csrf():
     if auth_user_id:
         sid = session.get('auth_session_id')
         last_activity = session.get('auth_last_activity_at', session.get('auth_started_at'))
-        active = get_db().execute('SELECT session_id,started_at,last_activity_at FROM login_sessions WHERE user_id=?', (auth_user_id,)).fetchone()
+        active = get_db().execute('SELECT session_id,started_at,last_activity_at FROM auth_sessions WHERE user_id=? AND session_id=?', (auth_user_id, sid)).fetchone()
         invalid_reason = None
         try:
             # The database timestamp is authoritative across requests/devices; the cookie
@@ -1725,12 +1735,12 @@ def load_user_and_check_csrf():
         except (TypeError, ValueError):
             expired = True
         if active and expired:
-            invalid_reason = 'Ta session a expiré après cinq minutes d’inactivité. Reconnecte-toi.'
-            get_db().execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',
+            invalid_reason = 'Ta session a expiré après 30 jours d’inactivité. Reconnecte-toi.'
+            get_db().execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?',
                              (auth_user_id, active['session_id']))
             get_db().commit()
         elif not sid or not active or not secrets.compare_digest(str(active['session_id']), str(sid)):
-            invalid_reason = 'Cette session n’est plus active. Reconnecte-toi. Si tu viens de tenter une autre connexion, la première session est conservée.'
+            invalid_reason = 'Cette session a expiré ou a été révoquée. Reconnecte-toi.'
 
         if invalid_reason:
             session.clear()
@@ -1744,42 +1754,14 @@ def load_user_and_check_csrf():
                     return response
                 return redirect(url_for('login'))
         else:
-            tab_candidate = (request.args.get('tab_session') or request.headers.get('X-Tab-Session') or
-                             request.form.get('_tab_session'))
-            if not tab_candidate and request.is_json:
-                tab_candidate = (request.get_json(silent=True) or {}).get('tab_session')
-            expected_tab = session.get('auth_tab_session', '')
-            tab_valid = (_valid_tab_token(tab_candidate) and _valid_tab_token(expected_tab) and
-                         secrets.compare_digest(str(tab_candidate), str(expected_tab)))
-            # Service workers must be fetched without redirects and are not user-specific.
-            # A browser requests /sw.js outside the page's URL, so it cannot carry the
-            # per-tab query token. Applying the tab gate here redirects the JavaScript
-            # request to /login, which makes navigator.serviceWorker.register() fail.
-            tab_check_applies = (not app.testing and request.endpoint not in {'static', 'login', 'service_worker'} and
-                                 not request.path.startswith('/static/'))
-            if tab_check_applies and not tab_valid:
-                # Do not clear the cookie here: cookies are shared between tabs. Require a fresh
-                # login flow for this tab; an active account session on another device cannot be replaced.
-                g.user = None
-                flash('Pour ta sécurité, connecte-toi dans ce nouvel onglet. Un seul onglet/session peut rester actif pour ce compte.', 'warning')
-                if request.path.startswith('/api/') or request.is_json or request.accept_mimetypes.best == 'application/json':
-                    response = jsonify({'ok': False, 'error': 'Connexion requise dans cet onglet.', 'reauthenticate': True})
-                    response.status_code = 401
-                    response.headers['Cache-Control'] = 'no-store'
-                    return response
-                return redirect(url_for('login', tab_required='1', next=request.path))
-
-            # The login screen may be opened in an unbound tab so the user can sign in there.
-            # It must not inherit the existing tab's authenticated shell.
-            if request.endpoint == 'login' and not tab_valid:
-                g.user = None
-            else:
-                g.user = get_db().execute('SELECT * FROM users WHERE id=?', (auth_user_id,)).fetchone()
+            # Multiple tabs and multiple devices are permitted. Each device has its own
+            # auth_session_id; tabs in the same browser share the browser cookie.
+            g.user = get_db().execute('SELECT * FROM users WHERE id=?', (auth_user_id,)).fetchone()
             if g.user is None and request.endpoint != 'login':
                 # An obsolete browser cookie must only clean up its own matching session.
                 # Never delete the newer active session belonging to another device.
                 if sid:
-                    get_db().execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',
+                    get_db().execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?',
                                      (auth_user_id, str(sid)))
                     get_db().commit()
             elif g.user is not None:
@@ -1792,7 +1774,7 @@ def load_user_and_check_csrf():
                 if not exempt:
                     activity_at = time.time()
                     session['auth_last_activity_at'] = activity_at
-                    get_db().execute('UPDATE login_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
+                    get_db().execute('UPDATE auth_sessions SET last_activity_at=? WHERE user_id=? AND session_id=?',
                                      (activity_at, int(auth_user_id), str(sid)))
                     get_db().commit()
 
@@ -2804,7 +2786,6 @@ def live_events_stream():
     """Authenticated, content-free live event stream shared by the app shell and modules."""
     user_id = int(g.user['id'])
     user_session_id = str(session.get('auth_session_id') or '')
-    user_tab_token = str(session.get('auth_tab_session') or '')
     subscriber = queue.Queue(maxsize=64)
     _ensure_live_listener()
     with _LIVE_SUBSCRIBERS_LOCK:
@@ -2827,10 +2808,8 @@ def live_events_stream():
                     check = None
                     try:
                         check = connect_database(DB_PATH, timeout=5)
-                        active = check.execute("SELECT ls.session_id,ls.last_activity_at,ls.started_at,u.status FROM login_sessions ls JOIN users u ON u.id=ls.user_id WHERE ls.user_id=?", (user_id,)).fetchone()
+                        active = check.execute("SELECT a.session_id,a.last_activity_at,a.started_at,u.status FROM auth_sessions a JOIN users u ON u.id=a.user_id WHERE a.user_id=? AND a.session_id=?", (user_id,user_session_id)).fetchone()
                         valid = bool(active and active['status'] == 'approved' and
-                                     secrets.compare_digest(str(active['session_id']), user_session_id) and
-                                     _valid_tab_token(user_tab_token) and
                                      time.time() - float(active['last_activity_at'] or active['started_at']) < SESSION_TTL_SECONDS)
                         if not valid:
                             yield 'event: auth-expired\ndata: {"reauthenticate":true}\n\n'
@@ -3210,7 +3189,7 @@ def login():
         elif user['role'] == 'owner' and owner_security_is_enabled(c, int(user['id'])):
             _clear_login_failures(c,attempt_key)
             if session.get('user_id') and session.get('auth_session_id'):
-                c.execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',
+                c.execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?',
                           (int(session['user_id']), str(session['auth_session_id'])))
                 c.commit()
             session.clear()
@@ -3224,11 +3203,8 @@ def login():
         else:
             _clear_login_failures(c,attempt_key)
             active_sid = activate_login_session(user['id'], request.form.get('tab_nonce'))
-            if not active_sid:
-                flash('Ce compte est déjà actif sur un autre appareil ou navigateur. La première session est conservée. Déconnecte-toi depuis l’appareil déjà connecté ou attends cinq minutes d’inactivité avant de réessayer.', 'warning')
-                return render_template('auth.html', mode='login', supabase_auth_enabled=supabase_auth_configured()), 409
             get_db().execute('UPDATE users SET last_login_at=? WHERE id=?',(now(),user['id']))
-            log_action('login','user',user['id'],'Connexion réussie; identité Supabase vérifiée si le compte est lié, session unique conservée')
+            log_action('login','user',user['id'],'Connexion réussie; session indépendante de cet appareil')
             get_db().commit()
             target = safe_redirect_target(request.args.get('next'))
             return redirect(_with_tab_token(target, session.get('auth_tab_session','')))
@@ -3240,7 +3216,7 @@ def logout():
         log_action('logout','user',g.user['id'],'Déconnexion')
         sid=session.get('auth_session_id')
         if sid:
-            get_db().execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?',(g.user['id'],sid))
+            get_db().execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?',(g.user['id'],sid))
         get_db().commit()
     session.clear(); flash('Tu es déconnecté.', 'info'); return redirect(url_for('index'))
 
@@ -7126,7 +7102,7 @@ def owner_governance_user_action(user_id):
             return redirect(url_for('owner_governance')+f'#user-{user_id}')
         stamp=now()
         if action=='suspend':
-            c.execute("UPDATE users SET status='suspended' WHERE id=?",(user_id,)); c.execute('DELETE FROM login_sessions WHERE user_id=?',(user_id,))
+            c.execute("UPDATE users SET status='suspended' WHERE id=?",(user_id,)); c.execute('DELETE FROM auth_sessions WHERE user_id=?',(user_id,))
         elif action=='reactivate':
             if int(row['account_archived'] or 0):
                 c.rollback(); flash('Ce compte est archivé. Utilise « Restaurer le compte » après vérification.','warning')
@@ -7138,7 +7114,7 @@ def owner_governance_user_action(user_id):
             c.execute("UPDATE users SET wallet_frozen=0,wallet_frozen_reason='',wallet_frozen_at='',wallet_frozen_by=NULL WHERE id=?",(user_id,))
         elif action=='archive_account':
             c.execute("UPDATE users SET account_archived=1,account_archived_at=?,account_archived_by=?,account_archived_reason=?,account_archived_previous_status=status,status='suspended' WHERE id=?",(stamp,g.user['id'],reason,user_id))
-            c.execute('DELETE FROM login_sessions WHERE user_id=?',(user_id,))
+            c.execute('DELETE FROM auth_sessions WHERE user_id=?',(user_id,))
         elif action=='restore_account':
             previous=c.execute('SELECT account_archived_previous_status FROM users WHERE id=?',(user_id,)).fetchone()
             prior_status=(previous['account_archived_previous_status'] or 'approved') if previous else 'approved'
@@ -7252,10 +7228,8 @@ def owner_mfa_verify():
             target = url_for('owner_control_center')
         tab_nonce = session.get('pending_owner_mfa_tab_nonce', '')
         active_sid = activate_login_session(int(pending_id), tab_nonce)
-        if not active_sid:
-            session.clear()
-            flash('Le compte propriétaire est déjà actif dans un autre onglet, navigateur ou appareil. La session existante n’a pas été remplacée.', 'warning')
-            return redirect(url_for('login')), 409
+        # MFA protects each sign-in; it does not impose an exclusive device lock.
+        # The new auth_sessions row is independent from every other device.
         session['owner_mfa_verified_at'] = time.time()
         c.execute('UPDATE users SET last_login_at=? WHERE id=?', (now(), int(pending_id)))
         log_action('login', 'user', int(pending_id), 'Connexion propriétaire réussie après vérification MFA' + (' avec code de secours à usage unique' if used_recovery else ''))
@@ -7281,7 +7255,7 @@ def owner_mfa_reverify():
     if blocked_until > time.time():
         sid = session.get('auth_session_id')
         if sid:
-            c.execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?', (int(g.user['id']), str(sid)))
+            c.execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?', (int(g.user['id']), str(sid)))
             c.commit()
         session.clear()
         flash('La vérification MFA est temporairement verrouillée après plusieurs codes incorrects. Réessaie dans environ 15 minutes.', 'danger')
@@ -7301,7 +7275,7 @@ def owner_mfa_reverify():
             if blocked_until:
                 sid = session.get('auth_session_id')
                 if sid:
-                    c.execute('DELETE FROM login_sessions WHERE user_id=? AND session_id=?', (int(g.user['id']), str(sid)))
+                    c.execute('DELETE FROM auth_sessions WHERE user_id=? AND session_id=?', (int(g.user['id']), str(sid)))
                     c.commit()
                 session.clear()
                 flash('Trop de codes invalides : la session propriétaire a été fermée et la vérification est verrouillée pendant environ 15 minutes.', 'danger')
@@ -9761,6 +9735,7 @@ def _live_call_end(c, call_id, reason='Appel terminé.'):
     c.execute("UPDATE live_call_supervision SET status='ended',ended_at=? WHERE call_id=? AND status='active'", (stamp, call_id))
     # Signalling packets contain connection metadata, not recordings. Delete them when the call is over.
     c.execute('DELETE FROM live_call_signals WHERE call_id=?', (call_id,))
+    c.execute('DELETE FROM live_call_annotations WHERE call_id=?', (call_id,))
     log_action('live_call_ended', 'live_call', call_id, f'mode={call["media_mode"]}; duration_seconds={overall_duration}; reason={reason[:160]}')
 
 
@@ -9943,7 +9918,7 @@ def live_call_signals_api(call_id):
     except ValueError: after_id = 0
     rows = c.execute('''SELECT id,sender_id,recipient_id,signal_type,payload_json,created_at FROM live_call_signals
                         WHERE call_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 120''',
-                     (call_id, g.user['id'], after_id)).fetchall()
+                     (call_id, after_id)).fetchall()
     signals = []
     for row in rows:
         try: payload = json.loads(row['payload_json'])
@@ -9953,6 +9928,104 @@ def live_call_signals_api(call_id):
     current = c.execute('SELECT * FROM live_calls WHERE id=?', (call_id,)).fetchone()
     return jsonify({'ok': True, 'ended': False, 'call': _live_call_dict(c, current, g.user['id']), 'signals': signals,
                     'next_id': max([after_id] + [r['id'] for r in rows])})
+
+
+@app.route('/api/live-calls/<int:call_id>/annotations', methods=['GET', 'POST'])
+@login_required
+def live_call_annotations_api(call_id):
+    """Exchange short-lived whiteboard strokes between participants in a live call."""
+    c = get_db()
+    call = c.execute('SELECT * FROM live_calls WHERE id=?', (call_id,)).fetchone()
+    participant = c.execute("SELECT status FROM live_call_participants WHERE call_id=? AND user_id=?", (call_id, g.user['id'])).fetchone()
+    if not call or not participant:
+        abort(404)
+    call = _live_call_refresh(c, call_id, touched_user_id=g.user['id'])
+    if not call or call['status'] == 'ended':
+        c.commit()
+        return jsonify({'ok': True, 'ended': True, 'annotations': [], 'next_id': 0})
+    if participant['status'] != 'joined':
+        return jsonify({'ok': False, 'error': 'Rejoins la session avant d’utiliser le tableau d’annotation.'}), 403
+
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        kind = str(data.get('kind', '')).lower()
+        payload = data.get('payload', {})
+        if not isinstance(payload, dict):
+            return jsonify({'ok': False, 'error': 'Données d’annotation invalides.'}), 400
+        if kind == 'stroke':
+            tool = str(payload.get('tool', 'pen')).lower()
+            color = str(payload.get('color', '#e63946'))
+            points = payload.get('points')
+            try:
+                width = float(payload.get('width', 3))
+            except (TypeError, ValueError):
+                width = 3
+            if tool not in {'pen', 'marker', 'eraser', 'line', 'arrow'} or not re.fullmatch(r'#[0-9a-fA-F]{6}', color) or not (1 <= width <= 18):
+                return jsonify({'ok': False, 'error': 'Outil ou paramètres de tracé non valides.'}), 400
+            if not isinstance(points, list) or len(points) < 2 or len(points) > 500:
+                return jsonify({'ok': False, 'error': 'Le tracé doit contenir entre 2 et 500 points.'}), 400
+            clean_points = []
+            for point in points:
+                if not isinstance(point, dict):
+                    return jsonify({'ok': False, 'error': 'Coordonnées de tracé invalides.'}), 400
+                try:
+                    x, y = float(point.get('x')), float(point.get('y'))
+                except (TypeError, ValueError):
+                    return jsonify({'ok': False, 'error': 'Coordonnées de tracé invalides.'}), 400
+                if not (math.isfinite(x) and math.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
+                    return jsonify({'ok': False, 'error': 'Coordonnées hors de la zone de présentation.'}), 400
+                clean_points.append({'x': x, 'y': y})
+            safe_payload = {'tool': tool, 'color': color, 'width': width, 'points': clean_points}
+            annotation_type = 'stroke'
+        elif kind == 'text':
+            text_value = str(payload.get('text', '')).strip()[:180]
+            color = str(payload.get('color', '#e63946'))
+            try:
+                x, y = float(payload.get('x')), float(payload.get('y'))
+                size = float(payload.get('size', 22))
+            except (TypeError, ValueError):
+                return jsonify({'ok': False, 'error': 'Texte ou position non valide.'}), 400
+            if (not text_value or not re.fullmatch(r'#[0-9a-fA-F]{6}', color) or
+                    not (math.isfinite(x) and math.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1) or
+                    not (12 <= size <= 64)):
+                return jsonify({'ok': False, 'error': 'Texte, couleur ou position hors limites.'}), 400
+            safe_payload = {'text': text_value, 'color': color, 'x': x, 'y': y, 'size': size}
+            annotation_type = 'text'
+        elif kind in {'clear', 'undo', 'share_start', 'share_stop'}:
+            if kind in {'share_start', 'share_stop'}:
+                if call['context_type'] != 'tutor_session' or g.user['role'] not in {'teacher', 'admin', 'owner'}:
+                    return jsonify({'ok': False, 'error': 'Seul le formateur autorisé peut piloter le partage d’écran de cette séance.'}), 403
+            safe_payload = {}
+            annotation_type = kind
+        else:
+            return jsonify({'ok': False, 'error': 'Type d’annotation inconnu.'}), 400
+
+        encoded = json.dumps(safe_payload, separators=(',', ':'))
+        if len(encoded) > 55000:
+            return jsonify({'ok': False, 'error': 'Le tracé est trop volumineux.'}), 413
+        stamp = now()
+        recipients = c.execute("SELECT COUNT(*) FROM live_call_participants WHERE call_id=? AND status='joined' AND user_id<>?", (call_id, g.user['id'])).fetchone()[0]
+        inserted = c.execute('INSERT INTO live_call_annotations(call_id,sender_id,annotation_type,payload_json,created_at) VALUES(?,?,?,?,?)',
+                              (call_id, g.user['id'], annotation_type, encoded, stamp))
+        event_id = int(inserted.lastrowid or 0)
+        c.commit()
+        return jsonify({'ok': True, 'id': event_id, 'sent_to': int(recipients or 0)}), 201
+
+    try:
+        after_id = max(0, int(request.args.get('after_id', '0')))
+    except (TypeError, ValueError):
+        after_id = 0
+    rows = c.execute("SELECT id,sender_id,annotation_type,payload_json,created_at FROM live_call_annotations WHERE call_id=? AND id>? ORDER BY id LIMIT 300",
+                     (call_id, after_id)).fetchall()
+    items = []
+    for row in rows:
+        try:
+            payload = json.loads(row['payload_json'] or '{}')
+        except (TypeError, ValueError):
+            payload = {}
+        items.append({'id': int(row['id']), 'sender_id': int(row['sender_id']), 'kind': row['annotation_type'], 'payload': payload})
+    c.commit()
+    return jsonify({'ok': True, 'ended': False, 'annotations': items, 'next_id': max([after_id] + [int(row['id']) for row in rows])})
 
 
 @app.route('/api/live-calls/<int:call_id>/leave', methods=['POST'])

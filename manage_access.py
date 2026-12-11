@@ -14,7 +14,7 @@ import argparse, getpass, sys
 
 import app as campus
 
-SECURITY_TABLES = ('login_sessions', 'login_attempt_limits', 'owner_pin_attempts', 'owner_security_settings')
+SECURITY_TABLES = ('auth_sessions', 'login_attempt_limits', 'owner_pin_attempts', 'owner_security_settings')
 
 def _count(c, sql, args=()):
     return c.execute(sql, args).fetchone()[0]
@@ -24,7 +24,7 @@ def cmd_status(c, _):
     for row in c.execute('SELECT role,status,COUNT(*) AS n FROM users GROUP BY role,status ORDER BY role,status').fetchall():
         print(f"  {row['role']:<8} {row['status']:<10} {row['n']}")
     print('Propriétaires :', ', '.join(r['username'] for r in c.execute("SELECT username FROM users WHERE role='owner'").fetchall()) or 'aucun')
-    print('Sessions actives :', _count(c, 'SELECT COUNT(*) FROM login_sessions'))
+    print('Sessions actives :', _count(c, 'SELECT COUNT(*) FROM auth_sessions'))
     print('Clé propriétaire configurée :', 'oui' if campus.owner_registration_pin_ready() else 'NON (définis VAGABOND_OWNER_REGISTRATION_PIN, 10 caractères minimum)')
 
 def cmd_reset_access(c, args):
@@ -43,7 +43,7 @@ def cmd_set_owner_password(c, args):
     if len(password) < 10 or password != getpass.getpass('Confirme le mot de passe : '):
         return sys.exit('Mot de passe trop court ou différent de la confirmation. Rien n’a été modifié.')
     c.execute("UPDATE users SET password_hash=?,status='approved' WHERE id=?", (campus.generate_password_hash(password), owner['id']))
-    for table in ('login_sessions', 'owner_security_settings'):
+    for table in ('auth_sessions', 'owner_security_settings'):
         c.execute(f'DELETE FROM {table} WHERE user_id=?', (owner['id'],))
     c.execute('DELETE FROM login_attempt_limits'); c.execute('DELETE FROM owner_pin_attempts')
     c.commit()
