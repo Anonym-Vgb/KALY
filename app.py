@@ -7,7 +7,7 @@ from urllib.error import HTTPError, URLError
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from functools import wraps
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from flask import Flask, Response, abort, flash, g, jsonify, make_response, redirect, render_template, request, session, stream_with_context, url_for, send_file
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
@@ -1329,7 +1329,16 @@ def _vapid_private_key():
 
 
 def _web_push_ready():
-    return bool(os.environ.get('VAGABOND_VAPID_PUBLIC_KEY', '').strip() and _vapid_private_key() and os.environ.get('VAGABOND_VAPID_EMAIL', '').strip())
+    public_key = os.environ.get('VAGABOND_VAPID_PUBLIC_KEY', '').strip()
+    private_key = _vapid_private_key()
+    subject = os.environ.get('VAGABOND_VAPID_EMAIL', '').strip()
+    if not (public_key and private_key and subject):
+        return False
+    if subject.startswith('https://'):
+        parsed = urlparse(subject)
+        return bool(parsed.hostname and parsed.scheme == 'https')
+    email_address = subject[7:] if subject.lower().startswith('mailto:') else subject
+    return bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email_address))
 
 
 def _deliver_web_push(subscription_id, subscription_json, payload, private_key, subject):
@@ -5120,8 +5129,19 @@ def service_worker():
 @app.route('/api/push/public-key')
 @login_required
 def push_public_key():
-    public_key=os.environ.get('VAGABOND_VAPID_PUBLIC_KEY','').strip()
-    return jsonify({'enabled':_web_push_ready(),'publicKey':public_key if _web_push_ready() else ''})
+    public_key = os.environ.get('VAGABOND_VAPID_PUBLIC_KEY', '').strip()
+    missing = []
+    if not public_key:
+        missing.append('VAGABOND_VAPID_PUBLIC_KEY')
+    if not _vapid_private_key():
+        missing.append('VAGABOND_VAPID_PRIVATE_KEY_B64')
+    subject = os.environ.get('VAGABOND_VAPID_EMAIL', '').strip()
+    subject_email = subject[7:] if subject.lower().startswith('mailto:') else subject
+    valid_subject = bool(subject.startswith('https://') or re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', subject_email))
+    if not valid_subject:
+        missing.append('VAGABOND_VAPID_EMAIL (adresse e-mail valide)')
+    ready = not missing
+    return jsonify({'enabled': ready, 'publicKey': public_key if ready else '', 'missing': missing})
 
 
 @app.route('/api/push/subscribe', methods=['POST'])
@@ -6666,67 +6686,138 @@ def too_large(e):
     cap_mb = max(1, int(cap / (1024 * 1024)))
     return render_template('error.html', code=413, message=f'Requête ou fichier trop volumineux (limite pour cette fonctionnalité : environ {cap_mb} Mo ; l’hébergeur peut imposer une limite inférieure).'), 413
 
-# --- Actualités publiques et annonces du campus ---
+# --- KALYTRON INFO BF : actualités du Burkina Faso ---
 _NEWS_CACHE = {'fetched_at': 0.0, 'items': []}
+_NEWS_EXECUTOR = ThreadPoolExecutor(max_workers=5, thread_name_prefix='kalytron-news')
 _NEWS_FEEDS = [
-    ('France 24', 'https://www.france24.com/fr/rss'),
-    ('RFI', 'https://www.rfi.fr/fr/rss'),
-    ('BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
+    ('LeFaso.net', 'https://lefaso.net/spip.php?page=backend', 'lefaso.net'),
+    ('Burkina24', 'https://burkina24.com/feed/', 'burkina24.com'),
+    ('Sidwaya', 'https://www.sidwaya.info/feed/', 'sidwaya.info'),
+    ('AIB', 'https://www.aib.media/?feed=rss2', 'aib.media'),
+    ('Les Editions Le Pays', 'https://lepays.bf/feed/', 'lepays.bf'),
 ]
+
 
 def _news_image(item):
     for elem in item.iter():
-        tag=elem.tag.lower()
+        tag = str(elem.tag).lower()
         if tag.endswith('thumbnail') or tag.endswith('content') or tag.endswith('enclosure'):
-            src=elem.attrib.get('url','')
+            src = elem.attrib.get('url', '')
             if src.startswith('https://'):
                 return src
-    desc=' '.join([item.findtext('description') or '', item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded') or ''])
-    m=re.search(r'<img[^>]+src=["\'](https://[^"\']+)',desc,re.I)
-    return html.unescape(m.group(1)) if m else ''
+    desc = ' '.join([
+        item.findtext('description') or '',
+        item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded') or ''
+    ])
+    match = re.search(r'<img[^>]+src=["\'](https://[^"\']+)', desc, re.I)
+    return html.unescape(match.group(1)) if match else ''
+
+
+def _news_timestamp(value):
+    """Parse RSS/Atom dates for newest-first ordering; unknown dates sort last."""
+    if not value:
+        return 0.0
+    try:
+        from email.utils import parsedate_to_datetime
+        dt = parsedate_to_datetime(value)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.timestamp()
+    except Exception:
+        try:
+            dt = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        except Exception:
+            return 0.0
+
+
+def _fetch_one_burkina_feed(source, feed_url, allowed_domain):
+    """Fetch and parse one allowlisted Burkina Faso publisher RSS/Atom feed."""
+    result = []
+    try:
+        req = Request(feed_url, headers={
+            'User-Agent': 'KALYTRONLearningNews/1.0 (+Burkina Faso headlines)',
+            'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
+        })
+        with urlopen(req, timeout=4.0) as response:
+            raw = response.read(1_500_000)
+        root = ET.fromstring(raw)
+        candidates = root.findall('.//item')
+        if not candidates:
+            ns = {'a': 'http://www.w3.org/2005/Atom'}
+            candidates = root.findall('.//a:entry', ns)
+        for item in candidates[:15]:
+            title = (item.findtext('title') or item.findtext('{http://www.w3.org/2005/Atom}title') or '').strip()
+            link = (item.findtext('link') or '').strip()
+            if not link:
+                link_el = item.find('{http://www.w3.org/2005/Atom}link')
+                link = link_el.attrib.get('href', '') if link_el is not None else ''
+            parsed = urlparse(link) if link else None
+            host = (parsed.hostname or '').lower().rstrip('.') if parsed else ''
+            if not (parsed and parsed.scheme == 'https' and (host == allowed_domain or host.endswith('.' + allowed_domain))):
+                continue
+            desc = (item.findtext('description') or
+                    item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded') or
+                    item.findtext('{http://www.w3.org/2005/Atom}summary') or '')
+            desc = re.sub(r'<[^>]+>', ' ', desc)
+            desc = html.unescape(re.sub(r'\s+', ' ', desc)).strip()[:340]
+            published = (item.findtext('pubDate') or
+                         item.findtext('{http://www.w3.org/2005/Atom}updated') or
+                         item.findtext('{http://www.w3.org/2005/Atom}published') or '').strip()
+            if title and link:
+                result.append({
+                    'title': title[:220], 'link': link, 'description': desc,
+                    'published': published[:80], 'source': source,
+                    'image': _news_image(item), '_sort': _news_timestamp(published),
+                })
+    except Exception as exc:
+        app.logger.info('KALYTRON INFO BF: flux %s indisponible (%s)', source, type(exc).__name__)
+    return result
+
 
 def fetch_news_items(force=False):
-    '''Read fixed, allowlisted public RSS feeds with a five-minute process cache.'''
-    current=time.time()
-    if not force and current-_NEWS_CACHE['fetched_at']<300:
+    """Aggregate public RSS feeds from Burkina Faso publishers; cache for five minutes."""
+    current = time.time()
+    if not force and current - _NEWS_CACHE['fetched_at'] < 300:
         return _NEWS_CACHE['items']
-    items=[]
-    for source,feed_url in _NEWS_FEEDS:
+
+    futures = [
+        _NEWS_EXECUTOR.submit(_fetch_one_burkina_feed, source, feed_url, domain)
+        for source, feed_url, domain in _NEWS_FEEDS
+    ]
+    done, _pending = wait(futures, timeout=4.8)
+    items = []
+    for future in done:
         try:
-            req=Request(feed_url,headers={'User-Agent':'CampusNumeriqueNews/1.1.0 (+public campus headlines)'})
-            with urlopen(req,timeout=1.2) as response:
-                raw=response.read(1_500_000)
-            root=ET.fromstring(raw)
-            candidates=root.findall('.//item')
-            if not candidates:
-                ns={'a':'http://www.w3.org/2005/Atom'}
-                candidates=root.findall('.//a:entry',ns)
-            for item in candidates[:12]:
-                title=(item.findtext('title') or item.findtext('{http://www.w3.org/2005/Atom}title') or '').strip()
-                link=(item.findtext('link') or '').strip()
-                if not link:
-                    link_el=item.find('{http://www.w3.org/2005/Atom}link')
-                    link=(link_el.attrib.get('href','') if link_el is not None else '')
-                desc=item.findtext('description') or item.findtext('{http://purl.org/rss/1.0/modules/content/}encoded') or ''
-                desc=re.sub(r'<[^>]+>',' ',desc); desc=html.unescape(re.sub(r'\s+',' ',desc)).strip()[:340]
-                published=(item.findtext('pubDate') or item.findtext('{http://www.w3.org/2005/Atom}updated') or '').strip()
-                if title and link.startswith('https://'):
-                    items.append({'title':title[:220],'link':link,'description':desc,'published':published[:80],'source':source,'image':_news_image(item)})
+            items.extend(future.result())
         except Exception:
             continue
-    # Recent RSS feeds commonly mix languages; retain French first while keeping global sources as fallback.
-    seen=set(); unique=[]
-    for item in items:
-        key=item['link']
-        if key in seen: continue
-        seen.add(key); unique.append(item)
-    _NEWS_CACHE.update(fetched_at=current,items=unique[:18])
+
+    seen = set()
+    unique = []
+    for item in sorted(items, key=lambda entry: entry.get('_sort', 0), reverse=True):
+        key = item['link'].split('#', 1)[0]
+        if key in seen:
+            continue
+        seen.add(key)
+        item.pop('_sort', None)
+        unique.append(item)
+    _NEWS_CACHE.update(fetched_at=current, items=unique[:30])
     return _NEWS_CACHE['items']
+
 
 @app.route('/api/news')
 def api_news():
-    response=jsonify({'items':fetch_news_items(),'source_note':'Flux RSS publics; les titres restent la propriété de leurs éditeurs.'})
-    response.headers['Cache-Control']='public, max-age=60, stale-while-revalidate=240'
+    response = jsonify({
+        'edition': 'BF',
+        'edition_name': 'Burkina Faso',
+        'items': fetch_news_items(),
+        'sources': [source for source, _url, _domain in _NEWS_FEEDS],
+        'source_note': 'Titres et extraits de flux publics de médias burkinabè ; les articles complets restent chez leurs éditeurs.',
+    })
+    response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=240'
     return response
 
 @app.route('/announcements')

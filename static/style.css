@@ -1146,3 +1146,20 @@ h1,h2,h3,strong{font-family:Inter,"Segoe UI",system-ui,sans-serif;letter-spacing
 :root[data-theme="dark"] .fineprint {
   color: #bdc9da !important;
 }
+
+
+/* KALYTRON INFO BF — fil d'information national */
+.news-bf-ticker{display:flex;align-items:center;gap:0;overflow:hidden;margin:0 0 20px;border:1px solid #173d31;border-radius:14px;background:#0e241d;color:#f5f8f5;min-height:48px;box-shadow:0 8px 24px rgba(9,37,27,.12)}
+.news-bf-ticker-label{display:flex;align-items:center;gap:9px;flex:0 0 auto;padding:0 16px;min-height:48px;background:#d1a52f;color:#172218;font-size:.76rem;font-weight:950;letter-spacing:.08em;white-space:nowrap}
+.news-bf-live-dot{width:8px;height:8px;border-radius:50%;background:#b32025;box-shadow:0 0 0 4px rgba(179,32,37,.16)}
+.news-bf-ticker-window{min-width:0;overflow:hidden;flex:1;mask-image:linear-gradient(90deg,transparent 0,#000 3%,#000 97%,transparent 100%)}
+.news-bf-ticker-track{display:flex;align-items:center;width:max-content;min-width:100%;animation:kalytron-bf-ticker 95s linear infinite}
+.news-bf-ticker:hover .news-bf-ticker-track,.news-bf-ticker:focus-within .news-bf-ticker-track{animation-play-state:paused}
+.news-bf-ticker-item{display:inline-flex;align-items:center;gap:10px;padding:0 24px;color:#f5f8f5!important;text-decoration:none!important;font-size:.83rem;font-weight:650;white-space:nowrap}
+.news-bf-ticker-item::before{content:"•";color:#e0b63e;font-size:1.3rem}
+.news-bf-ticker-item:hover{text-decoration:underline!important;color:#ffdf7f!important}
+.news-bf-ticker-source{font-size:.68rem;font-weight:750;color:#b9d2c5;border:1px solid #49665a;border-radius:99px;padding:3px 7px}
+@keyframes kalytron-bf-ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+:root[data-theme="dark"] .news-bf-ticker{background:#0b1d17;border-color:#38594a}
+@media(max-width:620px){.news-bf-ticker{border-radius:10px}.news-bf-ticker-label{padding:0 10px;font-size:.67rem}.news-bf-ticker-item{font-size:.76rem;padding:0 14px}}
+@media(prefers-reduced-motion:reduce){.news-bf-ticker-track{animation:none;overflow-x:auto}}

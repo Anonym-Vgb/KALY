@@ -1,3 +1,11 @@
+# Mise à jour — KALYTRON INFO BF et Web Push
+
+- Ajout d’un fil d’actualités centré sur le Burkina Faso (LeFaso.net, Burkina24, Sidwaya, AIB et Editions Le Pays).
+- Les flux sont récupérés en parallèle, filtrés par domaine, dédupliqués et triés par date de publication.
+- Ajout d’un bandeau défilant « KALYTRON INFO BF » et renommage du carrousel « Actualités du Burkina Faso ».
+- La route de configuration Web Push indique désormais les variables VAPID manquantes sans exposer la clé privée.
+- La page Notifications donne le nom exact des variables Render à configurer.
+
 ## Correctif de gouvernance — MFA facultative et tuteurs de confiance (22 octobre 2026)
 - La double authentification du propriétaire est désactivée par défaut et facultative. Tant qu’elle est désactivée, les routes du propriétaire restent accessibles normalement; si elle est activée par le propriétaire, le contrôle MFA à la connexion et la revalidation des opérations sensibles continuent de s’appliquer.
 - Le centre de commandement inclut `/owner/trusted-tutors`, réservé au propriétaire, pour accorder/révoquer un statut de confiance avec motif et journal d’activité.
