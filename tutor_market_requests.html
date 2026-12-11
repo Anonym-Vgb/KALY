@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Marché du tutorat — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">MARCHÉ DU TUTORAT</span><h1>{% if role=='learner' %}Trouve le bon tuteur{% else %}Demandes des étudiants{% endif %}</h1>
+  <p class="muted">Les étudiants publient leur besoin ; les tuteurs vérifiés proposent leur méthode, leur tarif et leur format. Le choix déclenche une réservation en jetons sécurisée.</p></div>
+  <div class="actions"><a class="button secondary" href="{{ url_for('marketplace') }}">Offres des tuteurs</a><a class="button secondary" href="{{ url_for('tutor_sessions') }}">Mes séances</a></div>
+</div>
+{% if role=='learner' %}
+<section class="panel">
+  <div class="section-heading"><div><span class="eyebrow">PUBLIER UN BESOIN</span><h2>Décris l’aide dont tu as besoin</h2><p class="muted">Fixe ton budget maximal. Chaque tuteur peut proposer un tarif dans cette limite ; tu compares puis tu choisis.</p></div></div>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <div class="form-grid"><label>Titre de la demande<input name="title" required minlength="4" maxlength="140" placeholder="Ex. Préparer le partiel d’algèbre"></label><label>Matière<input name="subject" required minlength="2" maxlength="80" placeholder="Mathématiques"></label></div>
+    <div class="form-grid"><label>Niveau (facultatif)<input name="level" maxlength="80" placeholder="Licence 1, Terminale…"></label><label>Format souhaité<select name="desired_mode"><option value="any">Je suis ouvert à tous les formats</option><option value="video">Appel vidéo en direct</option><option value="audio">Appel audio en direct</option><option value="private_room">Salon privé + appel audio/vidéo</option><option value="video_private_room">Appel vidéo + salon privé</option><option value="audio_private_room">Appel audio + salon privé</option></select></label></div>
+    <label>Ce que tu veux travailler<textarea name="description" required minlength="20" maxlength="3000" rows="4" placeholder="Précise tes difficultés, ton objectif et ce que tu as déjà essayé (20 caractères minimum)."></textarea></label>
+    <div class="form-grid"><label>Durée souhaitée (heures)<input type="number" name="duration_hours" min="1" max="12" value="3" required></label><label>Budget maximal (jetons)<input type="number" name="max_budget_tokens" min="1" max="100000" value="10" required></label></div>
+    <div class="form-grid"><label>Nombre d’évaluations à fournir<select name="required_evaluations"><option value="0">Aucune</option><option value="1" selected>1 évaluation</option><option value="2">2 évaluations</option></select><small>Chaque évaluation doit respecter le nombre minimal de questions défini par la plateforme.</small></label><label>Nombre de devoirs à fournir<select name="required_homeworks"><option value="0">Aucun</option><option value="1" selected>1 devoir</option><option value="2">2 devoirs</option></select><small>Les devoirs sont remis à l’élève après le créneau.</small></label></div>
+    <div class="form-grid"><label>Présence minimale du tuteur dans la page synchronisée (%)<input type="number" name="required_presence_percent" min="0" max="100" value="30" required><small>Ce signal mesure l’activité de la page, pas l’attention réelle.</small></label><label>Critères supplémentaires à vérifier (facultatif)<textarea name="additional_criteria" maxlength="1500" rows="3" placeholder="Ex. traiter le chapitre 4, corriger un exercice particulier…"></textarea><small>Ces critères textuels seront signalés au propriétaire pour examen manuel.</small></label></div>
+    <label>Créneaux où tu es disponible<input name="preferred_time" maxlength="240" placeholder="Ex. mercredi après 17 h, samedi matin"></label>
+    <button class="button primary" type="submit">Publier ma demande</button>
+  </form>
+</section>
+<section class="panel"><div class="section-heading"><div><h2>Mes demandes et les propositions reçues</h2><p class="muted">Tes jetons ne sont réservés que lorsque tu choisis une proposition. Ils restent ensuite en caisse jusqu’à la confirmation de la séance.</p></div><span class="count-badge">{{ own_requests|length }}</span></div>
+{% for r in own_requests %}
+<article class="course-card" id="request-{{ r.id }}">
+  <div class="course-card-top"><span class="subject-chip">{{ r.subject }}{% if r.level %} · {{ r.level }}{% endif %}</span><span class="status-pill">{{ {'open':'Ouverte aux propositions','selected':'Tuteur choisi','closed':'Fermée','cancelled':'Annulée'}.get(r.status,r.status) }}</span></div>
+  <h3>{{ r.title }}</h3><p>{{ r.description }}</p>
+  <div class="form-grid"><p><strong>Budget maximal :</strong> {{ r.max_budget_tokens }} jetons (≈ {{ r.max_budget_tokens*token_price_fcfa }} FCFA indicatifs)</p><p><strong>Durée souhaitée :</strong> {{ r.duration_hours }} h · <strong>Format :</strong> {{ mode_labels.get(r.desired_mode,'Tous formats') }}</p></div>
+  <p><strong>Critères convenus :</strong> {{ r.required_evaluations }} évaluation(s), {{ r.required_homeworks }} devoir(s), présence page tuteur ≥ {{ r.required_presence_percent }} %.</p>{% if r.additional_criteria %}<p><strong>Critères supplémentaires à faire examiner :</strong> {{ r.additional_criteria }}</p>{% endif %}
+  {% if r.preferred_time %}<p><strong>Disponibilité :</strong> {{ r.preferred_time }}</p>{% endif %}
+  {% if r.status=='open' %}<form method="post" action="{{ url_for('tutor_market_close_request',request_id=r.id) }}" onsubmit="return confirm('Fermer cette demande ? Les tuteurs ne pourront plus postuler.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary small" type="submit">Fermer la demande</button></form>{% endif %}
+  <div class="section-heading"><div><h4>Propositions reçues</h4></div><span class="count-badge">{{ r.applications|length }}</span></div>
+  {% for a in r.applications %}
+  <article class="panel subpanel">
+    <div class="course-card-top"><strong>{{ a.tutor_name }}</strong><span class="status-pill">{{ {'pending':'À comparer','selected':'Choisi','rejected':'Non retenu','withdrawn':'Retiré'}.get(a.status,a.status) }}</span></div>
+    {% if a.headline %}<p>{{ a.headline }}</p>{% endif %}
+    <p>{{ a.message }}</p><p><strong>{{ a.proposed_price_tokens }} jetons</strong> (≈ {{ a.proposed_price_tokens*token_price_fcfa }} FCFA indicatifs) · {{ a.duration_hours }} h · {{ mode_labels.get(a.session_mode,a.session_mode) }}</p>
+    {% if a.availability_text %}<p><strong>Créneau proposé :</strong> {{ a.availability_text }}</p>{% endif %}
+    {% if a.rating_count %}<small>★ {{ '%.1f'|format(a.avg_rating) }}/5 · {{ a.rating_count }} avis</small>{% endif %}
+    <div class="actions"><a class="button secondary small" href="{{ url_for('direct_chat',user_id=a.tutor_id) }}">Contacter le tuteur</a>
+    {% if r.status=='open' and a.status=='pending' %}<form method="post" action="{{ url_for('tutor_market_choose_application',application_id=a.id) }}" onsubmit="return confirm('Choisir ce tuteur et réserver {{ a.proposed_price_tokens }} jetons en caisse ? Le tuteur devra accepter la séance.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button primary small" type="submit">Choisir ce tuteur</button></form>{% endif %}</div>
+  </article>
+  {% else %}<p class="muted">Aucune proposition pour le moment. Les tuteurs vérifiés seront avertis par Bot Campus.</p>{% endfor %}
+</article>
+{% else %}<div class="empty-state">Tu n’as pas encore publié de demande. Décris ton besoin dans le formulaire ci-dessus.</div>{% endfor %}
+</section>
+{% else %}
+{% if not tutor_verified %}<section class="notice"><strong>Validation requise pour candidater</strong><span>Ton profil de tuteur, ton diplôme et ta CNIB doivent être approuvés pour envoyer des propositions payantes. <a href="{{ url_for('tutor_profile') }}">Compléter mon dossier</a>.</span></section>{% endif %}
+<section class="panel"><div class="section-heading"><div><h2>Demandes ouvertes</h2><p class="muted">Propose un prix inférieur ou égal au budget, le format adapté, ta méthode et tes disponibilités. L’élève garde le choix final.</p></div><span class="count-badge">{{ open_requests|length }}</span></div>
+{% for r in open_requests %}
+<article class="course-card" id="request-{{ r.id }}">
+  <div class="course-card-top"><span class="subject-chip">{{ r.subject }}{% if r.level %} · {{ r.level }}{% endif %}</span><span class="status-pill">Demande ouverte</span></div>
+  <h3>{{ r.title }}</h3><p><strong>Élève :</strong> {{ r.student_name }}</p><p>{{ r.description }}</p>
+  <div class="form-grid"><p><strong>Budget :</strong> jusqu’à {{ r.max_budget_tokens }} jetons (≈ {{ r.max_budget_tokens*token_price_fcfa }} FCFA indicatifs)</p><p><strong>Durée cible :</strong> {{ r.duration_hours }} h · <strong>Format recherché :</strong> {{ mode_labels.get(r.desired_mode,'Tous formats') }}</p></div>
+  <p><strong>Critères pédagogiques fixés par l’élève :</strong> {{ r.required_evaluations }} évaluation(s), {{ r.required_homeworks }} devoir(s), présence dans la page synchronisée ≥ {{ r.required_presence_percent }} %.</p>{% if r.additional_criteria %}<p><strong>Critères spécifiques :</strong> {{ r.additional_criteria }} (à confirmer manuellement par le propriétaire).</p>{% endif %}
+  {% if r.preferred_time %}<p><strong>Disponibilité de l’élève :</strong> {{ r.preferred_time }}</p>{% endif %}
+  {% if r.already_applied %}<p class="notice">Tu as déjà envoyé une proposition pour cette demande.</p>
+  {% elif tutor_verified %}
+  <details class="panel subpanel"><summary><strong>Présenter ma proposition</strong></summary>
+    <form method="post" action="{{ url_for('tutor_market_apply',request_id=r.id) }}" class="form-stack"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>Ta méthode et ce que tu vas faire<textarea name="message" required minlength="20" maxlength="1600" rows="3" placeholder="Décris le plan de séance, les exercices, tes méthodes…"></textarea></label>
+      <div class="form-grid"><label>Ton prix total (jetons)<input type="number" name="proposed_price_tokens" min="1" max="{{ r.max_budget_tokens }}" required value="{{ r.max_budget_tokens }}"></label><label>Durée proposée (heures)<input type="number" name="duration_hours" min="1" max="12" value="{{ r.duration_hours }}" required></label></div>
+      <label>Format de la prestation<select name="session_mode" required>{% for mode,label in mode_labels.items() %}{% if r.desired_mode=='any' or r.desired_mode==mode or (r.desired_mode=='video' and mode=='video_private_room') or (r.desired_mode=='audio' and mode=='audio_private_room') or (r.desired_mode=='private_room' and mode in ['video_private_room','audio_private_room']) %}<option value="{{ mode }}">{{ label }}</option>{% endif %}{% endfor %}</select></label>
+      <label>Créneaux proposés<input name="availability_text" maxlength="240" placeholder="Ex. aujourd’hui 18 h, demain matin"></label>
+      <button class="button primary" type="submit">Envoyer ma candidature</button>
+    </form>
+  </details>
+  {% endif %}
+</article>
+{% else %}<div class="empty-state">Aucune demande ouverte pour le moment. Reviens consulter le marché plus tard.</div>{% endfor %}
+</section>
+<section class="panel"><div class="section-heading"><div><h2>Mes candidatures</h2><p class="muted">Retrouve les propositions que tu as envoyées et leur état.</p></div></div>
+<div class="course-grid">{% for a in my_applications %}<article class="course-card"><span class="subject-chip">{{ a.subject }}</span><h3>{{ a.request_title }}</h3><p>Élève : {{ a.student_name }}</p><p>{{ a.proposed_price_tokens }} jetons · {{ a.duration_hours }} h · {{ mode_labels.get(a.session_mode,a.session_mode) }}</p>{% if a.availability_text %}<p><strong>Disponibilités proposées :</strong> {{ a.availability_text }}</p>{% endif %}<span class="status-pill">{{ {'pending':'En attente du choix','selected':'Choisie','rejected':'Non retenue','withdrawn':'Retirée'}.get(a.status,a.status) }}</span><div class="actions"><a class="button secondary small" href="{{ url_for('direct_chat',user_id=a.student_id) }}">Contacter l’élève</a></div></article>{% else %}<p class="muted">Tu n’as pas encore candidaté à une demande.</p>{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

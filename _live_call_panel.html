@@ -1,0 +1,53 @@
+<section class="live-call-panel panel" data-live-call-panel
+  data-context-type="{{ live_call_context_type }}"
+  data-context-id="{{ live_call_context_id }}"
+  data-current-user-id="{{ current_user.id }}"
+  data-context-api="{{ url_for('live_call_context_api', tab_session=session.get('auth_tab_session','')) }}"
+  data-signals-url-template="{{ url_for('live_call_signals_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+  data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+  data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999, tab_session=session.get('auth_tab_session','')) }}"
+  data-csrf="{{ csrf_token() }}"
+  data-tab-session="{{ session.get('auth_tab_session','') }}">
+  <header class="live-call-heading">
+    <div class="live-call-icon" aria-hidden="true">☎</div>
+    <div class="live-call-title"><h2>Appels audio et vidéo</h2><p>En direct, sans enregistrement des conversations.</p></div>
+    <span class="live-call-status-chip" data-live-call-badge>Prêt</span>
+  </header>
+  <div class="live-call-create" data-live-call-create>
+    {% if live_call_candidates %}
+    <details class="live-call-invite-picker" {% if live_call_context_type in ['direct','tutor_session'] %}open{% endif %}>
+      <summary>Choisir les participants (maximum 6 personnes au total)</summary>
+      <div class="live-call-candidate-list">
+        {% for person in live_call_candidates if person.id != current_user.id %}
+        <label><input type="checkbox" data-live-call-invite value="{{ person.id }}" {% if live_call_context_type in ['direct','tutor_session'] %}checked{% endif %}>
+          <span><strong>{{ person.display_name }}</strong><small>{{ roles[person.role] if person.role in roles else person.role }}</small></span>
+        </label>
+        {% else %}<p class="muted">Aucun autre participant disponible dans cet espace.</p>{% endfor %}
+      </div>
+      {% if live_call_context_type=='community' %}<p class="fineprint">Dans le chat général, sélectionne précisément les personnes à inviter. Aucun appel public n’est ouvert à tous automatiquement.</p>{% elif live_call_context_type=='workspace' %}<p class="fineprint">Seuls les membres actifs et le tuteur peuvent être invités à cet appel privé.</p>{% endif %}
+    </details>
+    {% endif %}
+    <div class="actions live-call-create-actions">
+      <button class="button primary" type="button" data-live-call-start="audio">☎ Démarrer un appel audio</button>
+      <button class="button secondary" type="button" data-live-call-start="video">▣ Démarrer un appel vidéo</button>
+    </div>
+  </div>
+  <div class="live-call-incoming" data-live-call-incoming hidden>
+    <strong data-live-call-incoming-title>Appel entrant</strong>
+    <p data-live-call-incoming-text>Tu peux participer maintenant ou remettre à plus tard.</p>
+    <div class="actions"><button class="button primary" type="button" data-live-call-join>Participer</button><button class="button secondary" type="button" data-live-call-later>Remettre à plus tard</button></div>
+  </div>
+  <div class="live-call-live" data-live-call-live hidden>
+    <div class="live-call-callbar"><div><strong data-live-call-state>En attente des participants…</strong><span data-live-call-duration>00:00</span></div>
+      <div class="actions"><button class="button secondary small" type="button" data-live-call-resume hidden>Reprendre l’appel</button><button class="button secondary small" type="button" data-live-call-mute disabled>Couper le micro</button><button class="button secondary small" type="button" data-live-call-camera disabled hidden>Désactiver la caméra</button><button class="button danger-button small" type="button" data-live-call-end disabled>Raccrocher</button></div>
+    </div>
+    <div class="live-call-roster" data-live-call-roster aria-live="polite"></div>
+    <div class="live-call-media-grid" data-live-call-media-grid>
+      <div class="live-call-media-tile live-call-local-tile" data-live-call-local-tile hidden><video data-live-call-local-video autoplay muted playsinline></video><span>Toi · aperçu local</span></div>
+      <div class="live-call-remote-media" data-live-call-remote-media></div>
+    </div>
+  </div>
+  <p class="live-call-privacy"><span aria-hidden="true">🔒</span> Le site n’enregistre pas les appels audio/vidéo. Le serveur conserve uniquement les participants, le mode, les heures et les durées. Pour un contrôle professionnel, le propriétaire peut rejoindre explicitement un appel en supervision visible : son nom apparaît dans la liste des participants et une notification est envoyée. Autorise ton micro ou ta caméra seulement si tu souhaites participer.</p>
+  <details class="live-call-history-wrap"><summary>Historique de mes appels dans cet espace</summary><div class="live-call-history" data-live-call-history><p class="muted">Chargement de l’historique…</p></div></details>
+  <div class="live-call-error" data-live-call-error role="status" hidden></div>
+</section>

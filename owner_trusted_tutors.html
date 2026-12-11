@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Tuteurs de confiance — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="ops-shell">
+  <header class="ops-hero">
+    <div>
+      <span class="ops-kicker">GOUVERNANCE PÉDAGOGIQUE</span>
+      <h1>Tuteurs de confiance</h1>
+      <p>Tu peux accorder une exemption de la revue manuelle ordinaire des cours à des tuteurs dont le compte et le profil sont déjà approuvés.</p>
+    </div>
+    <a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a>
+  </header>
+  <section class="ops-panel">
+    <div class="ops-panel-heading"><div><span class="ops-kicker">NOUVELLE DÉCLARATION</span><h2>Déclarer un tuteur de confiance</h2></div></div>
+    {% if eligible %}
+    <form method="post" class="ops-system-form" style="display:grid;gap:.8rem">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="trust">
+      <label for="trusted-tutor-id">Tuteur éligible</label>
+      <select id="trusted-tutor-id" name="tutor_id" required>
+        <option value="">Choisir un tuteur approuvé</option>
+        {% for tutor in eligible %}
+        <option value="{{ tutor.id }}">{{ tutor.display_name }} (@{{ tutor.username }}) — {{ tutor.subjects or 'Matières non renseignées' }}</option>
+        {% endfor %}
+      </select>
+      <label for="trusted-tutor-reason">Motif de confiance (obligatoire)</label>
+      <textarea id="trusted-tutor-reason" name="reason" minlength="5" maxlength="500" rows="3" required placeholder="Ex. historique de cours de qualité et absence d’incidents vérifiés"></textarea>
+      <button class="button primary" type="submit">Accorder le statut de confiance</button>
+    </form>
+    {% else %}
+    <p>Aucun tuteur supplémentaire éligible. Le compte utilisateur et le profil de tutorat doivent tous deux être approuvés. Un tuteur déjà ajouté peut être révoqué ci-dessous.</p>
+    {% endif %}
+  </section>
+
+  <section class="ops-panel">
+    <div class="ops-panel-heading"><div><span class="ops-kicker">STATUT ACTIF</span><h2>Tuteurs déclarés de confiance ({{ trusted|length }})</h2></div></div>
+    {% if trusted %}
+      <div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>Tuteur</th><th>Matières</th><th>Motif consigné</th><th>Depuis</th><th>Action</th></tr></thead><tbody>
+      {% for tutor in trusted %}
+      <tr>
+        <td><strong>{{ tutor.display_name }}</strong><small>@{{ tutor.username }}</small></td>
+        <td>{{ tutor.subjects or 'Non renseignées' }}</td>
+        <td>{{ tutor.reason }}</td>
+        <td>{{ tutor.created_at }}</td>
+        <td><form method="post" data-confirm="Retirer le statut de confiance à ce tuteur ? Les nouvelles soumissions de cours repasseront en revue manuelle.">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="revoke"><input type="hidden" name="tutor_id" value="{{ tutor.tutor_id }}">
+          <button class="button danger" type="submit">Révoquer</button>
+        </form></td>
+      </tr>
+      {% endfor %}
+      </tbody></table></div>
+    {% else %}<p>Aucun tuteur de confiance n’est actuellement actif.</p>{% endif %}
+  </section>
+
+  <section class="ops-panel ops-warning">
+    <h2>Ce que permet — et ne permet pas — ce statut</h2>
+    <ul class="ops-checklist">
+      <li>Les nouvelles soumissions de cours du tuteur peuvent être publiées sans revue manuelle, après vérification que les leçons et fichiers attendus existent et qu’aucun média lié n’a été refusé.</li>
+      <li>Les frais normaux de soumission en jetons restent appliqués ; le statut de confiance ne donne pas de jetons ni de revenus supplémentaires.</li>
+      <li>Les contrôles d’accès, les restrictions de portefeuille, les règles de paiement, les contrôles du compte et la sécurité de la plateforme restent actifs.</li>
+      <li>Le statut n’approuve pas automatiquement les documents privés, ne débloque pas les transactions et ne protège pas contre les signalements ou les sanctions.</li>
+      <li>Les cours déjà en attente ne sont pas publiés rétroactivement. L’exemption s’applique aux nouvelles soumissions après l’attribution du statut.</li>
+      <li>Chaque attribution ou révocation est inscrite dans le journal d’activité du campus.</li>
+    </ul>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}<script>document.querySelectorAll('[data-confirm]').forEach(f=>f.addEventListener('submit',e=>{if(!confirm(f.dataset.confirm))e.preventDefault()}));</script>{% endblock %}

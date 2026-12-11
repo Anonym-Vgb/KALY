@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Duels & Versus{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ARENA CAMPUS · LIVE</span><h1>Duels & Versus</h1><p class="muted">Défis chronométrés, face-à-face ou affrontements par équipes. Le responsable contrôle le départ ; le score est classé avant la rapidité.</p></div></div>
+<section class="panel"><h2>Créer un nouvel affrontement</h2><form method="post" action="{{ url_for('create_duel') }}" class="stack-form">
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<label>Nom du défi<input name="title" maxlength="140" placeholder="Ex. Arena Maths — manche 1"></label>
+<label>Évaluation à utiliser<select name="quiz_id" required>{% for q in quizzes %}<option value="{{ q.id }}">{{ q.course_title }} — {{ q.title }} ({{ q.duration_minutes }} min)</option>{% endfor %}</select></label>
+<div class="form-grid"><label>Format<select name="mode" id="duel-mode"><option value="versus">Versus · 1 contre 1</option><option value="team">Équipe contre équipe</option></select></label><label>Durée du match (minutes)<input type="number" name="duration_minutes" min="2" max="180" value="15" required></label></div>
+<label>Heure de départ programmée<input type="datetime-local" name="scheduled_start_at" id="duel-schedule" required></label>
+<div id="duel-team-settings" class="form-grid" hidden><label>Nom de l’équipe A<input name="side_a_name" maxlength="80" value="Équipe A"></label><label>Nom de l’équipe B<input name="side_b_name" maxlength="80" value="Équipe B"></label><label>Joueurs maximum par équipe<input type="number" name="max_per_team" min="2" max="20" value="4"></label></div>
+<p class="muted">Le salon est privé : seuls les participants inscrits peuvent le consulter. Le responsable lance START ; le chronomètre commun commence à ce moment-là, après l’heure programmée.</p>
+<button class="button primary" {% if not quizzes %}disabled{% endif %}>Créer le salon</button>
+{% if not quizzes %}<p class="fineprint">Aucune évaluation publiée et ouverte n’est disponible pour le moment.</p>{% endif %}</form></section>
+<div class="section-heading"><div><h2>Défis à rejoindre</h2><p class="muted">Rejoins un salon avant que le responsable ne démarre.</p></div></div>
+<div class="quiz-list">{% for d in open_duels %}<article class="quiz-row"><div><strong>{{ d.title or d.quiz_title }}</strong><small>{{ 'Équipe contre équipe' if d.mode=='team' else 'Versus 1 contre 1' }} · {{ d.quiz_title }} · {{ d.participant_count }} participant(s) · {{ d.duration_minutes }} min</small><small>Départ prévu : {{ d.scheduled_start_at or 'dès maintenant' }} · Responsable : {{ d.creator_name }}</small></div><form method="post" action="{{ url_for('join_duel',duel_id=d.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">{% if d.mode=='team' %}<label>Rejoindre<select name="side"><option value="a">{{ d.side_a_name }}</option><option value="b">{{ d.side_b_name }}</option></select></label>{% else %}<input type="hidden" name="side" value="b">{% endif %}<button class="button secondary">Rejoindre le salon</button></form></article>{% else %}<div class="empty-state">Aucun défi ouvert. Crée un salon ou reviens lorsqu’un défi sera publié.</div>{% endfor %}</div>
+<div class="section-heading"><div><h2>Mes salons</h2></div></div>
+<div class="quiz-list">{% for d in mine %}<article class="quiz-row"><div><strong>{{ d.title or d.quiz_title }}</strong><small>{{ 'Équipe contre équipe' if d.mode=='team' else 'Versus 1 contre 1' }} · {{ d.participant_count }} participant(s) · {{ d.duration_minutes }} min · Statut : {{ {'open':'En attente de participants','active':'Salle prête / en cours','completed':'Terminé','cancelled':'Annulé'}.get(d.status,d.status) }}</small><small>Départ prévu : {{ d.scheduled_start_at or 'dès maintenant' }}</small></div><a class="button secondary" href="{{ url_for('duel_room',duel_id=d.id) }}">Ouvrir le salon</a></article>{% else %}<div class="empty-state">Tes salons apparaîtront ici.</div>{% endfor %}</div>
+{% endblock %}
+{% block scripts %}<script>
+(()=>{const mode=document.getElementById('duel-mode'),settings=document.getElementById('duel-team-settings');function sync(){settings.hidden=mode.value!=='team'}mode.addEventListener('change',sync);sync();const field=document.getElementById('duel-schedule');if(field&&!field.value){const d=new Date(Date.now()+5*60000);d.setSeconds(0,0);field.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}})();
+</script>{% endblock %}

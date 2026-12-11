@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Devoirs — KALYTRON Learning{% endblock %}
+{% block content %}
+<header class="page-heading assignment-page-heading">
+  <div>
+    <span class="eyebrow">TRAVAUX DIRIGÉS ET DEVOIRS</span>
+    <h1>Mes devoirs académiques</h1>
+    <p class="muted">Retrouve les consignes, vérifie les échéances et rends chaque travail dans le format indiqué.</p>
+  </div>
+  {% if current_user.role in ['owner','admin','teacher'] %}
+  <a class="button primary" href="{{ url_for('assignment_new') }}">+ Créer un devoir</a>
+  {% endif %}
+</header>
+
+<div class="course-grid assignment-grid">
+  {% for a in assignments %}
+  <article class="course-card assignment-card">
+    <div class="assignment-card-top">
+      <span class="subject-chip assignment-course-chip">{{ a.course_title }}</span>
+      {% if a.quiz_id %}<span class="assignment-type-chip">Interactif</span>{% else %}<span class="assignment-type-chip is-legacy">Réponse libre</span>{% endif %}
+    </div>
+    <h2 class="assignment-card-title">{{ a.title }}</h2>
+    {% if a.teacher_name %}<p class="assignment-author-line">Préparé par <strong>{{ a.teacher_name }}</strong></p>{% endif %}
+    <div class="assignment-instructions-preview">{{ a.instructions }}</div>
+    {% if a.instructions and a.instructions|length > 220 %}
+    <details class="assignment-full-instructions">
+      <summary>Lire toutes les consignes</summary>
+      <div class="assignment-full-copy">{{ a.instructions }}</div>
+    </details>
+    {% endif %}
+
+    <div class="assignment-meta-grid">
+      <div><span>Échéance</span><strong>{{ a.due_at or 'Non définie' }}</strong></div>
+      <div><span>Barème</span><strong>{{ a.max_points }} points</strong></div>
+    </div>
+
+    {% if a.quiz_id %}
+      <p class="assignment-help-text">Ce devoir interactif peut contenir des QCM, des réponses courtes ou des questions à remettre dans l’ordre. Le résultat est enregistré avec tes résultats de quiz.</p>
+      <a class="button primary assignment-main-action" href="{{ url_for('start_quiz',quiz_id=a.quiz_id) }}">Commencer le devoir <span aria-hidden="true">→</span></a>
+    {% else %}
+      {% if a.my_score is not none %}<div class="assignment-score"><span>Dernière note</span><strong>{{ a.my_score }}/{{ a.max_points }}</strong></div>{% endif %}
+      {% if a.submission_id %}<p class="assignment-submitted-note">✓ Une réponse a déjà été remise. Tu peux la remplacer en envoyant une nouvelle version.</p>{% endif %}
+      <p class="assignment-help-text">Ce devoir historique attend une réponse écrite dans le champ ci-dessous.</p>
+      <form method="post" action="{{ url_for('assignment_submit',assignment_id=a.id) }}" class="assignment-submit-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label>Ta réponse
+          <textarea name="answer_text" maxlength="20000" rows="4" required placeholder="Rédige ta réponse ici…"></textarea>
+        </label>
+        <button class="button secondary assignment-main-action" type="submit">Rendre / remplacer ma réponse</button>
+      </form>
+    {% endif %}
+  </article>
+  {% else %}
+  <div class="empty-state assignment-empty-state">
+    <h2>Aucun devoir disponible</h2>
+    <p>Les nouveaux devoirs apparaîtront ici lorsqu’ils seront publiés pour tes cours.</p>
+  </div>
+  {% endfor %}
+</div>
+
+{% if own %}
+<section class="assignment-management-section">
+  <div class="section-heading">
+    <div><span class="eyebrow">ESPACE ENSEIGNANT</span><h2>Mes devoirs préparés</h2><p class="muted">Accède rapidement aux questions ou aux copies à corriger.</p></div>
+  </div>
+  <div class="table-wrap">
+    <table class="assignment-management-table">
+      <thead><tr><th>Devoir</th><th>Cours</th><th>État</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for a in own %}
+      <tr>
+        <td data-label="Devoir"><strong class="table-long-text">{{ a.title }}</strong></td>
+        <td data-label="Cours" class="table-long-text">{{ a.course_title }}</td>
+        <td data-label="État"><span class="status-pill status-{{ a.status|replace('_','-') }}">{{ {'draft':'Brouillon','published':'Publié','archived':'Archivé'}.get(a.status,a.status) }}</span></td>
+        <td data-label="Action">
+          {% if a.quiz_id %}<a class="text-link" href="{{ url_for('edit_quiz',quiz_id=a.quiz_id) }}">Modifier le quiz et ses questions</a>
+          {% else %}<a class="text-link" href="{{ url_for('assignment_submissions',assignment_id=a.id) }}">Voir les copies et corriger</a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

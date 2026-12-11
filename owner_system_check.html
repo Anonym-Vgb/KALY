@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Diagnostic système — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="gov-shell">
+  <header class="gov-hero"><div><span class="gov-kicker">STABILITÉ · DIAGNOSTIC</span><h1>Diagnostic <em>système</em></h1><p>Contrôle en lecture seule des tables et colonnes attendues par les modules. Aucune donnée métier n’est modifiée.</p></div><div class="gov-actions"><a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a><a class="button secondary" href="{{ url_for('owner_commerce') }}">Gestion commerciale ↗</a><a class="button secondary" href="{{ url_for('tutor_sessions') }}">Sessions ↗</a></div></header>
+  <div class="gov-diagnostic-summary {{ 'ok' if not failed and connection_ok else 'error' }}"><span>{{ '● Connexion fonctionnelle' if connection_ok else '● Connexion en échec' }}</span><strong>{{ failed }} contrôle(s) en échec</strong><small>Moteur détecté : {{ database_mode }} · {{ generated_at }}</small><p>{{ connection_detail }}</p></div>
+  <div class="gov-check-list">{% for check in checks %}<article class="gov-check {{ 'pass' if check.ok else 'fail' }}"><span class="gov-check-symbol">{{ '✓' if check.ok else '!' }}</span><div><strong>{{ check.label }}</strong><p>{{ check.detail }}</p></div><span class="gov-pill {{ 'ok' if check.ok else 'danger' }}">{{ 'OK' if check.ok else 'À corriger' }}</span></article>{% endfor %}</div>
+  <div class="gov-panel gov-help"><h2>Si un contrôle échoue</h2><p>Envoie-moi le nom du contrôle en échec et son message. Ce diagnostic n’affiche aucun secret de connexion. S’il indique une colonne manquante, nous ajouterons une migration compatible avec les données existantes plutôt que de supprimer la base.</p></div>
+</section>
+{% endblock %}

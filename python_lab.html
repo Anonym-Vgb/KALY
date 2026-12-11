@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Laboratoire Python et graphiques{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('labs_home') }}">← Retour aux laboratoires</a>
+<div class="page-heading"><div><span class="eyebrow">LABORATOIRE DE PROGRAMMATION</span><h1>Python scientifique.</h1><p class="muted">Écris du code Python et lance des calculs ou des graphiques dans ton navigateur. L’environnement Pyodide est exécuté localement côté navigateur après téléchargement.</p></div></div>
+<div class="function-presets"><button type="button" class="button secondary small" data-python-preset="basics">Bases Python</button><button type="button" class="button secondary small" data-python-preset="graph">Tracer une fonction</button><button type="button" class="button secondary small" data-python-preset="stats">Statistiques</button><button type="button" class="button secondary small" data-python-preset="motion">Simulation de mouvement</button></div>
+<section class="panel python-editor-panel"><div class="lab-section-heading"><div><h2>Éditeur Python</h2><p class="muted">Exécution sandboxée dans le navigateur. Le code ne doit pas contenir de secrets.</p></div><span class="status-pill" id="python-status">Prêt à démarrer</span></div>
+<label for="python-code">Ton code</label><textarea id="python-code" class="python-code-editor" rows="17" spellcheck="false" autocapitalize="off" autocomplete="off">import numpy as np
+import matplotlib.pyplot as plt
+
+# Trace une fonction et observe sa courbe
+x = np.linspace(-10, 10, 500)
+y = np.sin(x) * np.exp(-x**2 / 30)
+
+plt.figure(figsize=(9, 4.5))
+plt.plot(x, y, label='sin(x) × exp(-x²/30)', linewidth=2)
+plt.axhline(0, color='black', linewidth=0.7)
+plt.title('Fonction amortie')
+plt.xlabel('x')
+plt.ylabel('f(x)')
+plt.grid(alpha=0.25)
+plt.legend()
+plt.tight_layout()
+plt.savefig('/tmp/vagabond_plot.png', dpi=130)
+print('Minimum :', float(y.min()))
+print('Maximum :', float(y.max()))
+print('Moyenne :', float(y.mean()))</textarea>
+<div class="actions python-toolbar"><button class="button primary" id="run-python" type="button">▶ Exécuter le code</button><button class="button secondary" id="clear-python" type="button">Effacer la sortie</button><button class="button secondary" id="download-python-output" type="button" disabled>Exporter le résultat</button><span class="muted" id="python-runtime-note">Le premier lancement charge les bibliothèques.</span></div>
+<div class="python-output-grid"><section><h3>Sortie et erreurs</h3><pre id="python-output" class="code-output" aria-live="polite">Pyodide se chargera au premier lancement.</pre></section><section><h3>Graphique généré</h3><div id="python-plot-pane" class="python-plot-pane"><p class="muted">Le graphique créé par matplotlib apparaîtra ici après l’exécution.</p></div></section></div>
+<details class="lab-help"><summary>Exemples et limites</summary><div class="muted"><p>Bibliothèques scientifiques : NumPy et Matplotlib (chargées à la demande). Tu peux calculer des tableaux, ajuster des fonctions, tracer des courbes et créer une simulation numérique.</p><p>Pour afficher un graphique, enregistre-le explicitement avec <code>plt.savefig('/tmp/vagabond_plot.png')</code>. Ce labo n’est pas un environnement serveur : certains paquets natifs, l’accès aux fichiers locaux, aux réseaux ou au matériel ne sont pas disponibles.</p></div></details>
+</section>
+{% include '_lab_extra_experiments.html' %}
+{% include '_lab_extra_experiments.html' %}
+{% include '_lab_extra_experiments.html' %}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+(()=>{
+ let pyodide=null,lastOutput='',plotUrl=null;const run=document.getElementById('run-python'),code=document.getElementById('python-code'),out=document.getElementById('python-output'),status=document.getElementById('python-status'),pane=document.getElementById('python-plot-pane'),download=document.getElementById('download-python-output');
+ const presets={
+ basics:`# Boucle, fonction et statistiques simples\ndef factorielle(n):\n    resultat = 1\n    for k in range(2, n + 1):\n        resultat *= k\n    return resultat\n\nvaleurs = [2, 4, 6, 8, 10]\nprint("Factorielle de 6 :", factorielle(6))\nprint("Moyenne :", sum(valeurs) / len(valeurs))\nprint("Minimum / maximum :", min(valeurs), max(valeurs))`,
+ graph:`import numpy as np\nimport matplotlib.pyplot as plt\n\nx = np.linspace(-10, 10, 600)\ny = x**2 * np.sin(x)\nplt.figure(figsize=(9, 4.5))\nplt.plot(x, y, label='f(x) = x² sin(x)')\nplt.axhline(0, color='black', linewidth=0.7)\nplt.grid(alpha=0.3)\nplt.legend()\nplt.xlabel('x')\nplt.ylabel('f(x)')\nplt.tight_layout()\nplt.savefig('/tmp/vagabond_plot.png', dpi=130)\nprint('Points calculés :', len(x))`,
+ stats:`import numpy as np\n\ndonnees = np.array([12.1, 13.2, 11.8, 14.4, 12.9, 13.5, 12.7])\nprint('Effectif :', donnees.size)\nprint('Moyenne :', donnees.mean())\nprint('Écart-type :', donnees.std(ddof=1))\nprint('Médiane :', np.median(donnees))\nprint('Quartiles :', np.quantile(donnees, [0.25, 0.5, 0.75]))`,
+ motion:`import numpy as np\nimport matplotlib.pyplot as plt\n\ng = 9.81\nv0 = 20.0\nangle = np.deg2rad(40)\nvx = v0 * np.cos(angle)\nvy = v0 * np.sin(angle)\nt_vol = 2 * vy / g\nt = np.linspace(0, t_vol, 300)\nx = vx * t\ny = vy * t - 0.5 * g * t**2\nprint('Temps de vol (s) :', t_vol)\nprint('Portée (m) :', x[-1])\nprint('Hauteur maximale (m) :', y.max())\nplt.figure(figsize=(9, 4.5))\nplt.plot(x, y, label='Trajectoire')\nplt.xlabel('Distance (m)')\nplt.ylabel('Hauteur (m)')\nplt.title('Mouvement d’un projectile sans frottement')\nplt.grid(alpha=0.25)\nplt.legend()\nplt.tight_layout()\nplt.savefig('/tmp/vagabond_plot.png', dpi=130)`};
+ function resetPlot(){if(plotUrl){URL.revokeObjectURL(plotUrl);plotUrl=null;}pane.replaceChildren();const p=document.createElement('p');p.className='muted';p.textContent='Aucun graphique créé lors de cette exécution.';pane.appendChild(p)}
+ document.querySelectorAll('[data-python-preset]').forEach(b=>b.addEventListener('click',()=>{code.value=presets[b.dataset.pythonPreset];status.textContent='Exemple chargé';code.focus()}));
+ run.addEventListener('click',async()=>{run.disabled=true;download.disabled=true;status.textContent='Exécution…';out.textContent='Chargement de Python et des bibliothèques…';resetPlot();let output='';try{if(!pyodide)pyodide=await loadPyodide();const wantsScientific=/\b(import\s+(numpy|matplotlib)|from\s+(numpy|matplotlib)|\bnp\.|\bplt\.)/.test(code.value);if(wantsScientific){status.textContent='Chargement des outils scientifiques…';await pyodide.loadPackage(['numpy','matplotlib']);}pyodide.setStdout({batched:s=>output+=s+'\n'});pyodide.setStderr({batched:s=>output+='ERREUR : '+s+'\n'});try{pyodide.FS.unlink('/tmp/vagabond_plot.png')}catch(_){}await pyodide.runPythonAsync(code.value);out.textContent=output.trim()||'(Aucune sortie)';lastOutput=out.textContent;download.disabled=!lastOutput;
+ const exists=pyodide.FS.analyzePath('/tmp/vagabond_plot.png').exists;if(exists){const png=pyodide.FS.readFile('/tmp/vagabond_plot.png');const url=URL.createObjectURL(new Blob([png],{type:'image/png'}));plotUrl=url;const img=document.createElement('img');img.src=url;img.alt='Graphique généré par le programme Python';img.className='python-generated-plot';pane.replaceChildren(img);const a=document.createElement('a');a.href=url;a.download='kalytron-learning-graphique.png';a.textContent='Télécharger le graphique PNG';a.className='button secondary';pane.appendChild(a)}status.textContent='Exécution terminée';}catch(e){out.textContent=(output?'Sortie partielle :\n'+output+'\n':'')+String(e);lastOutput=out.textContent;download.disabled=false;status.textContent='Une erreur est survenue';}finally{run.disabled=false}});
+ document.getElementById('clear-python').addEventListener('click',()=>{out.textContent='';lastOutput='';download.disabled=true;resetPlot();status.textContent='Sortie effacée'});download.addEventListener('click',()=>{if(!lastOutput)return;const blob=new Blob([lastOutput],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='kalytron-learning-python-sortie.txt';a.click();URL.revokeObjectURL(url)});
+})();
+</script>
+{% endblock %}
