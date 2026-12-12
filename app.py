@@ -247,7 +247,7 @@ def _supabase_auth_request(endpoint, payload, method='POST', access_token=None, 
         if code in {'email_exists', 'user_already_exists', 'identity_already_exists'} or 'already registered' in lowered or 'already been registered' in lowered or 'user already exists' in lowered:
             raise ValueError('Cette adresse e-mail possède déjà un compte Supabase. Utilise la connexion ou une autre adresse.') from None
         if code == 'email_not_confirmed' or 'not confirmed' in lowered or 'email not confirmed' in lowered:
-            raise ValueError('Confirme ton adresse e-mail avant de te connecter.') from None
+            raise ValueError('Supabase exige encore la confirmation e-mail. Pour cette version, désactive « Confirm Email » dans Authentication → Settings afin que la validation du propriétaire reste la seule étape d’activation.') from None
         if code in {'weak_password', 'password_too_short'} or ('password' in lowered and ('weak' in lowered or 'short' in lowered)):
             raise ValueError('Le mot de passe ne respecte pas les exigences configurées dans Supabase.') from None
         if code in {'hook_rejected', 'hook_timeout', 'hook_timeout_after_retry'}:
@@ -289,19 +289,9 @@ def _supabase_password_login(email, password, include_session=False):
     user_id = str(user.get('id') or '').strip()
     if not result.get('access_token') or not user_id:
         raise ValueError('La connexion Supabase n’a pas pu être confirmée.')
-    # Enforce the email-verification policy in the application even if the
-    # dashboard setting is accidentally switched off. Supabase remains the
-    # source of truth for the verification timestamp.
-    email_confirmed = bool(user.get('email_confirmed_at') or user.get('confirmed_at'))
-    # Email verification is intentionally not a prerequisite for submitting a
-    # campus application: with the built-in Supabase mailer, confirmation emails
-    # are rate-limited. KALYTRON's own users.status='pending' workflow remains the
-    # gate for every protected page. Set SUPABASE_REQUIRE_EMAIL_CONFIRMATION=true
-    # only when a custom SMTP provider is configured and mandatory email checks
-    # are explicitly desired.
-    require_confirmation = os.environ.get('SUPABASE_REQUIRE_EMAIL_CONFIRMATION', 'false').strip().casefold() in {'1', 'true', 'yes', 'on'}
-    if require_confirmation and not email_confirmed:
-        raise ValueError('Ton adresse e-mail doit être confirmée avant la connexion. Ouvre le message de confirmation ou demande un nouvel envoi.')
+    # Email confirmation is deliberately disabled for this release (the legacy
+    # SUPABASE_REQUIRE_EMAIL_CONFIRMATION flag is intentionally not consulted).
+    # Supabase authenticates credentials; owner approval gates campus access.
     return result if include_session else user_id
 
 
@@ -339,8 +329,6 @@ def owner_registration_pin_ready():
     return len(OWNER_REGISTRATION_PIN) >= OWNER_PIN_MIN_LENGTH and OWNER_REGISTRATION_PIN.lower() not in {'0209', 'password', 'changeme', 'vagabond'}
 
 ADMIN_PERMISSION_LABELS = {
-    'approve_accounts': 'Valider les inscriptions',
-    'reject_accounts': 'Refuser les inscriptions',
     'view_monitoring': 'Voir la surveillance en direct',
     'review_courses': 'Examiner les cours soumis',
     'manage_courses': 'Gérer les cours et les ressources',
@@ -359,9 +347,9 @@ ADMIN_PERMISSION_LABELS = {
     'manage_news': 'Gérer la section des actualités',
     'manage_workspaces': 'Superviser les espaces de travail privés',
 }
-# A newly appointed admin starts with the two basic duties requested by the owner.
-# Once the owner configures that admin, only the explicitly selected permissions apply.
-ADMIN_DEFAULT_PERMISSIONS = {'approve_accounts', 'reject_accounts'}
+# Public-account approval remains an owner-only responsibility.
+# Administrators receive no implicit permissions; the owner grants other duties explicitly.
+ADMIN_DEFAULT_PERMISSIONS = set()
 ADMIN_ENDPOINT_PERMISSIONS = {
     'create_course': 'manage_courses', 'edit_course': ('manage_courses', 'review_courses'), 'my_courses': 'manage_courses',
     'create_lesson': 'manage_courses', 'edit_lesson': 'manage_courses', 'upload_resource': 'manage_resources',
@@ -1225,71 +1213,162 @@ def init_db():
 with app.app_context(): init_db()
 app.logger.info('Base de données active : %s', 'PostgreSQL via DATABASE_URL' if using_postgres() else 'SQLite local via VAGABOND_DB')
 
-def seed_starter_content(owner_id):
-    """Seed a few carefully structured, editable starter courses for the first owner."""
-    c=get_db()
-    if c.execute('SELECT COUNT(*) FROM courses').fetchone()[0]: return
-    starter=[
-      {'title':'Méthodes de travail universitaire','slug':'methodes-universitaires','subject':'Méthodologie','level':'Débutant','semester':'Transversal','summary':'Organiser son apprentissage, travailler activement et vérifier sa compréhension.','description':'Un parcours de démarrage pour apprendre à apprendre : objectifs, prise de notes, exercices, révision espacée et autoévaluation.','lessons':[
-        ('Construire une séance de travail efficace','À la fin de cette leçon, tu sauras formuler un objectif observable et découper une séance.','Un objectif utile décrit une action vérifiable. « Comprendre les fonctions » est trop vague ; « calculer le domaine de définition de cinq fonctions et justifier chaque réponse » est observable.\n\nUne séance efficace comporte quatre étapes :\n1. Rappel actif : écris de mémoire ce que tu sais déjà.\n2. Étude ciblée : lis une explication ou un exemple en cherchant le raisonnement.\n3. Pratique : résous un exercice sans regarder la correction.\n4. Vérification : compare ton résultat, explique l’erreur et note la prochaine action.\n\nPrévois des pauses courtes. Quand tu bloques, précise ce que tu sais, ce que tu cherches et l’étape exacte qui pose problème. Cette formulation rend la demande d’aide beaucoup plus productive.',''),
-        ('Réviser et apprendre de ses erreurs','Tu sauras distinguer reconnaissance et rappel actif, et transformer une erreur en action de révision.','Relire donne souvent une impression de familiarité, mais cette impression ne garantit pas que tu sauras retrouver la méthode sans aide. Le rappel actif consiste à fermer le cours et reconstruire une définition, une formule ou une démarche de mémoire.\n\nUne erreur doit être classée : notion inconnue, règle mal comprise, calcul, lecture de consigne ou manque de vérification. Écris ensuite une correction courte et un exercice analogue à refaire plus tard.\n\nUne révision espacée peut revenir après un jour, quelques jours puis une semaine. Ajuste l’intervalle selon la difficulté réelle, et non selon le sentiment que tout est facile.','') ]},
-      {'title':'Mathématiques — Raisonnement et fonctions','slug':'mathematiques-raisonnement-fonctions','subject':'Mathématiques','level':'Débutant → Licence 1','semester':'Fondations','summary':'Réviser la logique, les ensembles, les fonctions et la rédaction mathématique.','description':'Les mathématiques universitaires exigent des calculs exacts, mais aussi des définitions, des hypothèses explicites et des justifications. Ce parcours introduit ces habitudes.','lessons':[
-        ('Propositions, quantificateurs et implication','Savoir lire une proposition, distinguer implication et équivalence, et comprendre les quantificateurs.','Une proposition est un énoncé auquel on peut attribuer une valeur de vérité. L’implication « P implique Q » signifie que chaque fois que P est vraie, Q doit l’être. Elle ne dit pas que P est forcément vraie.\n\nLe quantificateur universel ∀ se lit « pour tout » ; le quantificateur existentiel ∃ se lit « il existe ». Pour réfuter une affirmation universelle, un seul contre-exemple suffit. Pour prouver une affirmation universelle, il faut justifier le cas général.\n\nExemple : « pour tout réel x, x² ≥ 0 » est vraie. « pour tout réel x, x² > 0 » est fausse, car x=0 est un contre-exemple. La rédaction doit nommer les hypothèses et conclure explicitement.',''),
-        ('Fonctions : domaine, image et variations','Déterminer un domaine de définition simple et distinguer image, antécédent et variation.','Une fonction f associe à chaque élément x de son domaine une unique valeur f(x). Le domaine est l’ensemble des entrées autorisées. Pour une fraction, le dénominateur doit être non nul ; pour une racine carrée réelle, le radicand doit être positif ou nul.\n\nExemple : f(x)=1/(x−2) n’est pas définie en x=2. Pour g(x)=√(x+3), il faut x+3≥0, donc x≥−3.\n\nL’image f(x) est la valeur obtenue pour une entrée x. Un antécédent de y est une valeur x qui vérifie f(x)=y. Une fonction croissante conserve l’ordre : si x₁≤x₂, alors f(x₁)≤f(x₂). Pour étudier une fonction, annonce d’abord son domaine, puis les propriétés que tu démontres.','') ]},
-      {'title':'Python — Fondations et raisonnement','slug':'python-fondations-campus','subject':'Informatique','level':'Débutant absolu','semester':'Fondations','summary':'Écrire ses premiers programmes, utiliser les variables, conditions et boucles.','description':'Un cours pour apprendre à raisonner avant de coder : entrée, traitement, sortie, validation et tests.','lessons':[
-        ('Variables, types et entrées','Savoir stocker une valeur, reconnaître les types usuels et convertir une saisie.','Une variable associe un nom à une valeur. En Python, l’affectation utilise le signe = ; la comparaison d’égalité utilise ==. Les types courants incluent int (entier), float (nombre décimal approché), str (texte) et bool (vrai/faux).\n\nLa fonction input() renvoie une chaîne de caractères, même si l’utilisateur tape 12. Pour effectuer un calcul, convertis explicitement avec int() ou float(). Une conversion peut échouer : il faut prévoir un message compréhensible.\n\nExemple : prix = 2500 ; quantite = int(input("Quantité : ")) ; total = prix * quantite. Avant le calcul, vérifie que la quantité est valide. Les noms doivent décrire le sens des données.','prix = 2500\nquantite = int(input("Quantité : "))\ntotal = prix * quantite\nprint(f"Total : {total} FCFA")'),
-        ('Conditions et boucles','Savoir choisir entre if, elif, else, for et while, en explicitant les conditions d’arrêt.','Une condition permet au programme de choisir une branche. if teste une condition ; elif teste un autre cas ; else traite les cas restants. Les comparaisons usuelles sont ==, !=, <, <=, > et >=. Les opérateurs and, or et not combinent des conditions.\n\nUne boucle for parcourt une séquence ou un itérable. while répète tant qu’une condition reste vraie. Une boucle while doit avoir une progression vers sa condition d’arrêt afin d’éviter une boucle infinie.\n\nAvant d’écrire une boucle, identifie l’état initial, la condition de continuation et la mise à jour. Pour traiter une liste de notes, par exemple, commence avec un total nul, ajoute chaque note, puis divise par le nombre d’éléments après avoir vérifié que la liste n’est pas vide.','notes = [12, 8, 17]\ntotal = 0\nfor note in notes:\n    total += note\nprint(total / len(notes))') ]}
-    ]
-    import json
-    for course in starter:
-        cur=c.execute('INSERT INTO courses(title,slug,subject,level,semester,summary,description,teacher_id,status,access_type,created_at,updated_at,published_at,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          (course['title'],course['slug'],course['subject'],course['level'],course['semester'],course['summary'],course['description'],owner_id,'published','open',now(),now(),now(),owner_id,now()))
-        course_id=cur.lastrowid
-        for i,(title,objectives,content,code) in enumerate(course['lessons'],1):
-            c.execute('INSERT INTO lessons(course_id,title,objectives,content,example_code,position,status,created_at) VALUES(?,?,?,?,?,?,?,?)',
-              (course_id,title,objectives,content,code,i,'published',now()))
-        if course['slug']=='python-fondations-campus':
-            qcur=c.execute('INSERT INTO quizzes(course_id,title,instructions,duration_minutes,max_attempts,pass_percent,status,created_at) VALUES(?,?,?,?,?,?,?,?)',
-              (course_id,'Vérification — premières notions Python','Lis chaque question et choisis la réponse correcte.',10,3,60,'published',now()))
-            quiz_id=qcur.lastrowid
-            qs=[('Que renvoie input() en Python ?','mcq',['Un entier','Une chaîne de caractères','Un booléen'],'Une chaîne de caractères','input renvoie du texte ; une conversion explicite est nécessaire pour un calcul.'),
-                ('Quel opérateur teste l’égalité ?','mcq',['=','==','!='],'==','Le signe = affecte une valeur ; == compare deux valeurs.'),
-                ('Que vaut 3 * 4 ?','numeric',[],'12','La multiplication est notée avec l’astérisque.')]
-            for i,(prompt,typ,options,correct,explanation) in enumerate(qs,1):
-                c.execute('INSERT INTO questions(quiz_id,prompt,question_type,options_json,correct_json,explanation,points,position) VALUES(?,?,?,?,?,?,?,?)',
-                  (quiz_id,prompt,typ,json.dumps(options,ensure_ascii=False),json.dumps(correct,ensure_ascii=False),explanation,1,i))
-    log_action('starter_content_seeded','system',None,'3 cours de démarrage créés')
-    c.commit()
-    seed_extended_curriculum(owner_id)
+CORE_COURSE_SLUGS = (
+    'algorithmique-programmation-c-l1',
+    'mathematiques-fondamentales-l1',
+    'physique-mecanique-point-l1',
+)
 
-def seed_extended_curriculum(owner_id):
-    """Seed the 24 learning paths (96 lessons) carried over from the earlier curriculum."""
-    c=get_db()
-    data_path=BASE / 'curriculum_24_paths.json'
-    if not data_path.exists(): return
-    curriculum=json.loads(data_path.read_text(encoding='utf-8'))
-    added=0
-    for item in curriculum:
-        if c.execute('SELECT 1 FROM courses WHERE slug=?',(item['slug'],)).fetchone(): continue
-        summary=(item.get('summary') or 'Parcours académique progressif.')[:350]
-        description=f"Parcours : {item.get('track','Transversal')}\nNiveau : {item.get('level','Débutant')}\nCharge indicative : {item.get('hours','à définir')}\nPriorité : {item.get('priority','normale')}\n\nCe parcours est un point de départ modifiable. Les tuteurs devront enrichir les cours, les exercices et les corrections avant d’en faire un enseignement complet."
-        cur=c.execute('INSERT INTO courses(title,slug,subject,level,semester,summary,description,teacher_id,status,access_type,created_at,updated_at,published_at,reviewed_by,reviewed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          (item['title'],item['slug'],item.get('track','Informatique'),item.get('level','Débutant'),item.get('priority','Fondations'),summary,description,owner_id,'published','open',now(),now(),now(),owner_id,now()))
-        course_id=cur.lastrowid
-        added += 1
-        for i,lesson in enumerate(item.get('lessons',[]),1):
-            code,title,content,example,exercise,link=lesson
-            full_content=content or ''
-            if exercise: full_content += '\n\n**Exercice de pratique**\n' + exercise
-            if link: full_content += '\n\n**Ressource complémentaire**\n' + link
-            video_url=link if isinstance(link,str) and link.startswith('https://') else ''
-            objectives=f"À la fin de cette leçon, tu dois pouvoir expliquer et appliquer : {title.lower()}."
-            c.execute('INSERT INTO lessons(course_id,title,objectives,content,example_code,video_url,position,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-              (course_id,title,objectives,full_content,example or '',video_url,i,'published',now()))
-    if added:
-        log_action('extended_curriculum_seeded','system',None,f'{added} parcours importés depuis le curriculum embarqué')
-        c.commit()
-    ensure_course_assessments()
+
+def ensure_core_course_catalog(owner_id):
+    # Keep exactly three curated starter courses publicly visible.
+    # Previous courses are archived to preserve grades, sales, and enrolments.
+    c = get_db()
+    marker = c.execute("SELECT value FROM app_settings WHERE key='core_course_catalog_v2'").fetchone()
+    if marker and str(marker['value']) == 'done':
+        return
+
+    stamp = now()
+    courses = [
+        {
+            'title': 'Algorithmique et programmation C',
+            'slug': CORE_COURSE_SLUGS[0],
+            'subject': 'Informatique',
+            'level': 'Débutant → Licence 1',
+            'semester': 'Fondations',
+            'summary': 'Construire un raisonnement clair, écrire un algorithme, puis le traduire en C et le tester.',
+            'description': 'Un parcours pratique pour passer de l’analyse d’un problème à un programme C fiable : variables, entrées/sorties, conditions, boucles, fonctions et tableaux.',
+            'lessons': [
+                ('Penser avant de coder', 'Décomposer un problème en données d’entrée, traitement et résultats attendus.',
+                 'Un programme résout un problème précis. Avant de coder, reformule la consigne, identifie les données disponibles, le résultat attendu et les contraintes.\n\nUn algorithme est une suite finie et ordonnée d’instructions. Pour un calcul de moyenne, les entrées sont les notes, le traitement est leur somme divisée par leur nombre, et la sortie est la moyenne.\n\nTeste ton raisonnement avec un exemple simple, un cas limite et une entrée invalide. Une bonne solution explique aussi pourquoi elle s’arrête et ce qu’elle doit afficher.', ''),
+                ('Variables, types et entrées-sorties en C', 'Déclarer des variables adaptées et utiliser scanf/printf avec les bons formats.',
+                 'En C, une variable possède un type et une valeur. Les types de base les plus fréquents sont int pour les entiers, float ou double pour les réels et char pour un caractère.\n\nExemple : int age; double poids; char initiale;\n\nAvec printf, le format doit correspondre au type : %d pour int, %f pour double dans printf et %c pour char. Avec scanf, utilise %d pour int, %lf pour double et passe l’adresse de la variable avec &.\n\nValide les saisies et donne des noms qui décrivent leur rôle. Une erreur de format peut produire des résultats inattendus.',
+                 '#include <stdio.h>\n\nint main(void) {\n    int age;\n    printf("Quel âge as-tu ? ");\n    if (scanf("%d", &age) != 1 || age < 0) {\n        printf("Entrée invalide.\\n");\n        return 1;\n    }\n    printf("Âge : %d ans\\n", age);\n    return 0;\n}'),
+                ('Conditions, boucles et fonctions', 'Choisir une structure de contrôle et isoler un traitement réutilisable.',
+                 'Une condition if/else permet de choisir un traitement selon un test. Une boucle for convient souvent lorsqu’on connaît le nombre de répétitions ; while répète tant qu’une condition reste vraie.\n\nPour chaque boucle, précise l’état initial, la condition d’arrêt et la mise à jour. Sans progression vers l’arrêt, une boucle while peut être infinie.\n\nUne fonction donne un nom à une tâche, reçoit éventuellement des paramètres et peut retourner un résultat. Elle facilite la lecture, les tests et la réutilisation. Entraîne-toi en écrivant une fonction qui calcule le maximum de deux entiers.',
+                 'int maximum(int a, int b) {\n    return (a > b) ? a : b;\n}')
+            ],
+            'quiz': [
+                ('Quel est le rôle de & dans scanf("%d", &n) ?', ['Obtenir l’adresse de n', 'Multiplier n', 'Afficher n', 'Déclarer n'], 'Obtenir l’adresse de n', 'scanf doit recevoir l’adresse où stocker la valeur saisie.'),
+                ('Quelle structure répète des instructions tant qu’une condition est vraie ?', ['if', 'while', 'switch', 'return'], 'while', 'while répète le bloc tant que sa condition reste vraie.'),
+                ('Quel type C convient à un entier usuel ?', ['int', 'char*', 'double uniquement', 'void'], 'int', 'int représente les nombres entiers usuels.')
+            ]
+        },
+        {
+            'title': 'Mathématiques fondamentales — L1',
+            'slug': CORE_COURSE_SLUGS[1],
+            'subject': 'Mathématiques',
+            'level': 'Lycée → Licence 1',
+            'semester': 'Fondations',
+            'summary': 'Consolider la logique, les ensembles, les fonctions et la rédaction des raisonnements.',
+            'description': 'Un socle progressif pour travailler avec précision : propositions et quantificateurs, calcul algébrique, domaines de définition et étude des fonctions.',
+            'lessons': [
+                ('Logique, implication et quantificateurs', 'Lire une proposition et distinguer implication, équivalence et quantificateurs.',
+                 'Une proposition est un énoncé auquel on peut attribuer une valeur de vérité. P implique Q signifie que lorsque P est vraie, Q doit l’être. La réciproque Q implique P est une affirmation différente.\n\nLe quantificateur ∀ signifie « pour tout » et ∃ signifie « il existe ». Pour réfuter une affirmation universelle, un seul contre-exemple suffit. Pour la démontrer, il faut établir le cas général.\n\nExemple : pour tout réel x, x² ≥ 0. En revanche, x² > 0 pour tout réel est faux, car x=0 constitue un contre-exemple. Dans une démonstration, annonce les hypothèses puis formule clairement la conclusion.', ''),
+                ('Ensembles, intervalles et calcul algébrique', 'Manipuler les ensembles et résoudre des égalités ou inégalités simples.',
+                 'Un ensemble regroupe des éléments. L’appartenance s’écrit x ∈ A ; l’inclusion A ⊂ B signifie que tout élément de A appartient à B. L’intersection A ∩ B contient les éléments communs, tandis que l’union A ∪ B rassemble les éléments de l’un ou l’autre ensemble.\n\nSur les réels, les intervalles permettent d’exprimer les contraintes. Pour résoudre une inéquation, transforme l’expression sans oublier qu’une multiplication par un nombre négatif inverse le sens de l’inégalité.\n\nVérifie un résultat en remplaçant la variable par une valeur appartenant à l’ensemble solution.', ''),
+                ('Fonctions : domaine, image et variations', 'Déterminer un domaine et distinguer image, antécédent et sens de variation.',
+                 'Une fonction f associe à chaque x de son domaine une unique valeur f(x). Pour f(x)=1/(x−2), le dénominateur ne doit pas être nul : x ≠ 2. Pour g(x)=√(x+3), il faut x+3 ≥ 0, donc x ≥ −3.\n\nL’image de x est f(x). Un antécédent de y est un x qui vérifie f(x)=y. Une fonction est croissante lorsque x₁ ≤ x₂ entraîne f(x₁) ≤ f(x₂).\n\nDans une étude, commence par le domaine, puis établis les propriétés avec des calculs ou un raisonnement adapté.', '')
+            ],
+            'quiz': [
+                ('Quel élément suffit à réfuter une affirmation vraie pour tout réel ?', ['Un contre-exemple', 'Une illustration', 'Une valeur positive', 'Une approximation'], 'Un contre-exemple', 'Un seul cas qui contredit la propriété universelle la rend fausse.'),
+                ('Quel réel faut-il exclure du domaine de f(x)=1/(x−4) ?', ['0', '1', '4', 'Aucun'], '4', 'Le dénominateur ne peut pas être nul.'),
+                ('Que signifie x ∈ A ?', ['x est un élément de A', 'A est inclus dans x', 'x est supérieur à A', 'A est vide'], 'x est un élément de A', 'Le symbole ∈ exprime l’appartenance.')
+            ]
+        },
+        {
+            'title': 'Physique — Mécanique du point',
+            'slug': CORE_COURSE_SLUGS[2],
+            'subject': 'Physique',
+            'level': 'Terminale → Licence 1',
+            'semester': 'Fondations',
+            'summary': 'Reprendre les bases du mouvement, des forces et des lois de Newton avec des exercices gradués.',
+            'description': 'Un parcours de remise à niveau en mécanique : référentiel, position, vitesse, accélération, mouvements rectilignes, forces, équilibre et dynamique du point matériel.',
+            'lessons': [
+                ('Référentiel et description du mouvement', 'Choisir un référentiel et décrire une position au cours du temps.',
+                 'Un mouvement se décrit par rapport à un référentiel. Il faut préciser l’origine, les axes et l’orientation du temps. La position d’un point est représentée par un vecteur ; en mouvement rectiligne, on peut utiliser une coordonnée x(t).\n\nLa vitesse moyenne est le déplacement divisé par la durée. La vitesse instantanée décrit l’évolution à un instant donné. L’accélération mesure la variation de la vitesse au cours du temps.\n\nAvant un calcul, convertis les unités dans le système international : mètre, seconde, kilogramme. Distingue toujours distance parcourue et déplacement.', ''),
+                ('Mouvements rectilignes et équations horaires', 'Utiliser les relations de position, vitesse et accélération pour un mouvement rectiligne.',
+                 'Pour un mouvement rectiligne uniforme, la vitesse est constante et x(t)=x₀+vt. Pour un mouvement rectiligne uniformément accéléré, l’accélération a est constante : v(t)=v₀+at et x(t)=x₀+v₀t+(1/2)at².\n\nLorsque le temps n’est pas connu, la relation v²−v₀²=2a(x−x₀) peut être utile. Elle relie les vitesses, l’accélération et le déplacement.\n\nChoisis le sens positif, projette les grandeurs sur l’axe, puis vérifie les unités et le signe du résultat.', ''),
+                ('Forces, équilibre et deuxième loi de Newton', 'Faire un bilan des forces et appliquer la relation vectorielle fondamentale de la dynamique.',
+                 'Une force est une action mécanique représentée par un vecteur : point d’application, direction, sens et intensité. Près de la Terre, le poids vaut P=mg et est dirigé verticalement vers le bas. Une tension agit le long du fil ; une réaction de support agit au contact.\n\nDessine le système isolé et toutes les forces extérieures. À l’équilibre, leur somme vectorielle est nulle. Dans un référentiel galiléen, la deuxième loi de Newton s’écrit ΣF = m a.\n\nProjette la relation sur des axes adaptés. Ne confonds pas équilibre (accélération nulle) et mouvement uniforme : les deux peuvent correspondre à une résultante nulle.', '')
+            ],
+            'quiz': [
+                ('Quelle est l’unité SI de l’accélération ?', ['m/s', 'm/s²', 'kg·m/s', 'N'], 'm/s²', 'L’accélération est une variation de vitesse par unité de temps.'),
+                ('À l’équilibre statique, que vaut la somme vectorielle des forces ?', ['Le poids', 'La masse', 'Le vecteur nul', 'La vitesse'], 'Le vecteur nul', 'Un système à l’équilibre a une résultante des forces nulle.'),
+                ('Quelle relation correspond à la deuxième loi de Newton ?', ['ΣF = m a', 'P = m/v', 'v = m a', 'ΣF = 0 dans tous les cas'], 'ΣF = m a', 'La résultante des forces extérieures est égale à la masse multipliée par l’accélération.')
+            ]
+        }
+    ]
+
+    for course in courses:
+        row = c.execute('SELECT id FROM courses WHERE slug=?', (course['slug'],)).fetchone()
+        if row:
+            course_id = int(row['id'])
+            c.execute('''UPDATE courses SET title=?,subject=?,level=?,semester=?,summary=?,description=?,
+                         status='published',access_type='open',is_hidden=0,updated_at=? WHERE id=?''',
+                      (course['title'],course['subject'],course['level'],course['semester'],course['summary'],course['description'],stamp,course_id))
+        else:
+            cur = c.execute('''INSERT INTO courses(title,slug,subject,level,semester,summary,description,teacher_id,status,access_type,created_at,updated_at,published_at,reviewed_by,reviewed_at,is_hidden)
+                VALUES(?,?,?,?,?,?,?,?, 'published','open',?,?,?,?,?,0)''',
+                (course['title'],course['slug'],course['subject'],course['level'],course['semester'],course['summary'],course['description'],owner_id,stamp,stamp,stamp,owner_id,stamp))
+            course_id = int(cur.lastrowid)
+
+        # Upsert the three canonical lessons by position so a previous version
+        # can be refreshed without deleting lesson IDs referenced by progress.
+        for position, (title, objectives, content, example) in enumerate(course['lessons'], 1):
+            existing_lesson = c.execute('SELECT id FROM lessons WHERE course_id=? AND position=? ORDER BY id LIMIT 1', (course_id,position)).fetchone()
+            if existing_lesson:
+                lesson_id = int(existing_lesson['id'])
+                c.execute('''UPDATE lessons SET title=?,objectives=?,content=?,example_code=?,status='published'
+                             WHERE id=?''', (title,objectives,content,example,lesson_id))
+                c.execute("UPDATE lessons SET status='archived' WHERE course_id=? AND position=? AND id<>?", (course_id,position,lesson_id))
+            else:
+                c.execute('''INSERT INTO lessons(course_id,title,objectives,content,example_code,position,status,created_at)
+                             VALUES(?,?,?,?,?,?,?,?)''',
+                          (course_id,title,objectives,content,example,position,'published',stamp))
+        c.execute("UPDATE lessons SET status='archived' WHERE course_id=? AND position NOT IN (1,2,3)", (course_id,))
+
+        assessment_title = f"Évaluation de parcours — {course['title']}"
+        quiz = c.execute('SELECT id FROM quizzes WHERE course_id=? AND title=?', (course_id,assessment_title)).fetchone()
+        if not quiz:
+            qcur = c.execute('''INSERT INTO quizzes(course_id,title,instructions,duration_minutes,max_attempts,pass_percent,status,created_at)
+                                VALUES(?,?,?,?,?,?,?,?)''',
+                             (course_id,assessment_title,'Évaluation formative : réponds sans consulter le cours, puis lis les explications.',12,3,60,'published',stamp))
+            quiz_id = int(qcur.lastrowid)
+            for position, (prompt, options, correct, explanation) in enumerate(course['quiz'], 1):
+                c.execute('''INSERT INTO questions(quiz_id,prompt,question_type,options_json,correct_json,explanation,points,position)
+                             VALUES(?,?,?,?,?,?,?,?)''',
+                          (quiz_id,prompt,'mcq',json.dumps(options,ensure_ascii=False),json.dumps(correct,ensure_ascii=False),explanation,1,position))
+        else:
+            quiz_id = int(quiz['id'])
+            c.execute("UPDATE quizzes SET instructions=?,duration_minutes=12,max_attempts=3,pass_percent=60,status='published' WHERE id=?",
+                      ('Évaluation formative : réponds sans consulter le cours, puis lis les explications.',quiz_id))
+            question_count = int(c.execute('SELECT COUNT(*) FROM questions WHERE quiz_id=?', (quiz_id,)).fetchone()[0])
+            if question_count == 0:
+                for position, (prompt, options, correct, explanation) in enumerate(course['quiz'], 1):
+                    c.execute('''INSERT INTO questions(quiz_id,prompt,question_type,options_json,correct_json,explanation,points,position)
+                                 VALUES(?,?,?,?,?,?,?,?)''',
+                              (quiz_id,prompt,'mcq',json.dumps(options,ensure_ascii=False),json.dumps(correct,ensure_ascii=False),explanation,1,position))
+
+    placeholders = ','.join('?' for _ in CORE_COURSE_SLUGS)
+    old_courses = c.execute(f'SELECT id FROM courses WHERE slug NOT IN ({placeholders})', CORE_COURSE_SLUGS).fetchall()
+    old_ids = [int(row['id']) for row in old_courses]
+    if old_ids:
+        old_marks = ','.join('?' for _ in old_ids)
+        c.execute(f"UPDATE courses SET status='archived',is_hidden=1,updated_at=? WHERE id IN ({old_marks})", (stamp,*old_ids))
+        c.execute(f"UPDATE lessons SET status='archived' WHERE course_id IN ({old_marks})", old_ids)
+        c.execute(f"UPDATE quizzes SET status='archived' WHERE course_id IN ({old_marks})", old_ids)
+        c.execute(f"UPDATE assignments SET status='archived' WHERE course_id IN ({old_marks})", old_ids)
+        c.execute(f"UPDATE permanent_course_listings SET active=0 WHERE course_id IN ({old_marks})", old_ids)
+
+    c.execute("INSERT INTO app_settings(key,value) VALUES('core_course_catalog_v2','done') ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    c.commit()
+
+
+def seed_starter_content(owner_id):
+    # Compatibility wrapper for the initial owner bootstrap.
+    ensure_core_course_catalog(owner_id)
+
 
 def ensure_course_assessments():
     """Create a subject-specific, automatically graded baseline assessment per course."""
@@ -1381,6 +1460,9 @@ def ensure_course_assessments():
     c.commit()
 
 with app.app_context():
+    existing_owner = get_db().execute("SELECT id FROM users WHERE role='owner' AND status='approved' ORDER BY id LIMIT 1").fetchone()
+    if existing_owner:
+        ensure_core_course_catalog(int(existing_owner['id']))
     ensure_course_assessments()
 
 def log_action(action, object_type='', object_id=None, details=''):
@@ -3149,19 +3231,13 @@ def register():
                     if not wants_owner:
                         log_action('account_registration_pending','user',uid,f'role={requested}; décision de validation requise')
                         create_notification(c,uid,'registration_received','Bot KALYTRON : demande reçue',
-                            f"Ta demande de compte {ROLES.get(requested, requested)} a été enregistrée. L’accès au campus sera ouvert après validation par le propriétaire ou un administrateur autorisé. Tu peux suivre l’état de la demande avec ton identifiant et ton adresse e-mail.",
+                            f"Ta demande de compte {ROLES.get(requested, requested)} a été enregistrée. L’accès au campus sera ouvert après décision du propriétaire. Tu peux suivre l’état de la demande avec ton identifiant et ton adresse e-mail.",
                             url_for('track_registration'),f'registration-received:{uid}')
                         owner=c.execute("SELECT id FROM users WHERE role='owner' AND status='approved' ORDER BY id LIMIT 1").fetchone()
                         if owner:
                             create_notification(c,owner['id'],'approval_required','Bot KALYTRON : nouvelle demande de compte à valider',
                                 f"Une demande {ROLES.get(requested, requested)} de {display} (@{username}) attend une décision.",
                                 url_for('admin') + '#inscriptions',f'registration-pending:{uid}:owner')
-                        reviewers=c.execute("SELECT id,role FROM users WHERE role='admin' AND status='approved' ORDER BY id").fetchall()
-                        for reviewer in reviewers:
-                            if admin_has_permission('approve_accounts', reviewer) or admin_has_permission('reject_accounts', reviewer):
-                                create_notification(c,reviewer['id'],'approval_required','Nouvelle inscription à examiner',
-                                    f"La demande {ROLES.get(requested, requested)} de {display} (@{username}) attend une décision.",
-                                    url_for('admin') + '#inscriptions',f'registration-pending:{uid}:admin:{int(reviewer["id"])}')
                     log_action('account_registered','user',uid,'Création propriétaire via code privé' if wants_owner else f'Demande de compte en attente de validation : {requested}')
                     c.commit()
                     if wants_owner:
@@ -3176,9 +3252,9 @@ def register():
                             activate_login_session(uid); log_action('login','user',uid,'Connexion initiale du propriétaire; session indépendante par appareil'); get_db().commit()
                             flash('Ton compte propriétaire est prêt. Protège soigneusement tes identifiants.', 'success')
                             return redirect(url_for('dashboard'))
-                        flash('Compte propriétaire créé. La confirmation de l’adresse e-mail est obligatoire : ouvre le message reçu avant de te connecter. Tu peux demander un nouvel envoi si nécessaire.', 'success')
+                        flash('Compte propriétaire créé. La vérification de l’adresse e-mail n’est pas requise ; protège tes identifiants et configure la sécurité du propriétaire.', 'success')
                         return redirect(url_for('login'))
-                    flash('Ta demande d’inscription a bien été enregistrée et attend l’approbation du propriétaire ou d’un administrateur autorisé. Aucun accès au campus ne sera ouvert avant cette validation. Tu peux suivre son état avec ton identifiant, ton adresse e-mail et ton mot de passe.', 'success')
+                    flash('Ta demande d’inscription a bien été enregistrée et attend la décision du propriétaire. Aucun accès au campus ne sera ouvert avant cette validation. Tu peux suivre son état avec ton identifiant, ton adresse e-mail et ton mot de passe.', 'success')
                     return redirect(url_for('track_registration', username=username))
             except sqlite3.IntegrityError:
                 c.rollback(); flash('Cet identifiant ou cette adresse e-mail est déjà utilisé. Choisis une autre valeur.', 'danger')
@@ -3601,7 +3677,7 @@ def dashboard():
     if role in ('owner','admin'):
         return redirect(url_for('admin'))
     if role=='owner':
-        seed_extended_curriculum(g.user['id']); ensure_course_assessments()
+        ensure_course_assessments()
     courses=c.execute("SELECT * FROM courses WHERE status='published' ORDER BY subject,title LIMIT 8").fetchall()
     stats={
       'courses':c.execute("SELECT COUNT(*) FROM courses WHERE status='published'").fetchone()[0],
@@ -4538,7 +4614,7 @@ def admin():
     if g.user['role']=='admin' and request.path != '/admin':
         abort(403)
     c=get_db()
-    can_review_accounts = g.user['role']=='owner' or admin_has_permission('approve_accounts') or admin_has_permission('reject_accounts')
+    can_review_accounts = g.user['role']=='owner'
     pending_users=c.execute("SELECT * FROM users WHERE status='pending' ORDER BY created_at").fetchall() if can_review_accounts else []
     # Only disclose pending-course metadata to admins who can review or manage those courses.
     can_review_courses = g.user['role']=='owner' or admin_has_permission('review_courses') or admin_has_permission('manage_courses')
@@ -4732,7 +4808,7 @@ def decide_token_request(request_id):
     c.commit(); return redirect(url_for('admin')+'#jetons')
 
 @app.route('/admin/users/<int:user_id>/approve', methods=['POST'])
-@admin_permission_required('approve_accounts')
+@roles_required('owner')
 def approve_user(user_id):
     c=get_db(); u=c.execute('SELECT * FROM users WHERE id=?',(user_id,)).fetchone()
     if not u: abort(404)
@@ -4747,7 +4823,7 @@ def approve_user(user_id):
     log_action('user_approved','user',user_id,f'role={role}'); c.commit(); flash('Compte approuvé.', 'success'); return redirect(url_for('admin'))
 
 @app.route('/admin/users/<int:user_id>/reject', methods=['POST'])
-@admin_permission_required('reject_accounts')
+@roles_required('owner')
 def reject_user(user_id):
     c=get_db(); u=c.execute('SELECT * FROM users WHERE id=?',(user_id,)).fetchone()
     if not u or u['role']=='owner': abort(404)

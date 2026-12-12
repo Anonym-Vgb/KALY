@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.2.6.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.0.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -45,6 +45,8 @@ Les séances vidéo permettent au formateur de partager son écran. Les particip
 - `docs/historique/` : anciens rapports et notes de versions.
 - `docs/planning/` : feuille de route.
 
+Le livrable 2.3 utilise exclusivement l’application située à la racine (`app.py`, `templates/`, `static/`). La copie imbriquée `KALYTRON_Learning/` et le fichier de curriculum de 24 parcours présents dans l’archive source étaient une branche historique non utilisée par cette application ; ils sont exclus de l’archive de livraison pour éviter toute confusion et tout réimport accidentel.
+
 ## Fichiers importants à conserver à la racine
 
 `app.py`, `database.py`, `requirements.txt`, `render.yaml`, `Procfile`, `wrangler.toml`,
@@ -70,17 +72,28 @@ Le minuteur d’inactivité est désormais planifié en tranches compatibles ave
 
 ## Authentification Supabase et appels audio/vidéo
 
-Les inscriptions Supabase créent une demande locale au statut `pending`. La connexion et l’accès au campus restent bloqués jusqu’à approbation par le propriétaire ou un administrateur disposant de la permission adéquate. Pour éviter le blocage du mailer intégré Supabase (limite d’envoi), la confirmation d’e-mail n’est pas exigée par défaut : dans Supabase, activer « Allow new users to sign up » et le fournisseur Email, mais désactiver « Confirm Email ». Dans Render, supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`. Le contrôle d’accès du campus demeure obligatoire même après création du compte Auth. Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`.
+Les inscriptions Supabase créent une demande locale au statut `pending`. La connexion et l’accès au campus restent bloqués jusqu’à approbation par le propriétaire. Les routes serveur de validation et de refus sont réservées au rôle `owner`; les administrateurs ne peuvent pas valider les nouvelles inscriptions. Pour éviter le blocage du mailer intégré Supabase (limite d’envoi), la confirmation d’e-mail n’est pas exigée par défaut : dans Supabase, activer « Allow new users to sign up » et le fournisseur Email, mais désactiver « Confirm Email ». Dans Render, supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`. Le contrôle d’accès du campus demeure obligatoire même après création du compte Auth. Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`.
 
-Les appels WebRTC peuvent utiliser le relais gratuit Metered Open Relay (quota annoncé de 20 Go TURN par mois) si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans configuration TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Consulter le tableau de bord Metered pour suivre le quota gratuit.
+Les appels WebRTC peuvent utiliser le relais Metered Open Relay si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles.
 
 
-## Inscriptions sur approbation — version 2.2.6
+## Inscriptions sur approbation — version 2.3.0
 
-Les nouvelles demandes Étudiant/Tuteur sont créées dans Supabase Auth puis inscrites dans la base du campus avec `users.status='pending'`. Elles restent sans accès aux pages protégées, cours, messages et appels jusqu'à leur approbation par le propriétaire ou un administrateur autorisé. L'utilisateur peut consulter l'état de sa demande depuis `/suivi-inscription` ou après une tentative de connexion avec les identifiants valides.
+Les nouvelles demandes Étudiant/Tuteur sont créées dans Supabase Auth puis inscrites dans la base du campus avec `users.status='pending'`. Elles restent sans accès aux pages protégées, cours, messages et appels jusqu'à leur approbation par le propriétaire. L'utilisateur peut consulter l'état de sa demande depuis `/suivi-inscription` ou après une tentative de connexion avec les identifiants valides.
 
 Sans SMTP personnalisé, désactiver **Confirm Email** dans Supabase Authentication → Sign In / Providers → Email pour que la création de compte ne dépende pas d'un envoi d'e-mail. Garder **Allow new users to sign up** et le fournisseur Email activés. Le paramètre `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` doit être absent ou égal à `false`. La récupération de mot de passe continue d'utiliser les e-mails Auth Supabase et dépend donc des limites d'envoi configurées côté Supabase.
 
 ## Relais TURN Metered Open Relay
 
 Pour activer le relais, configurer dans Render → `kalytron-learning-origin` → Environment : `METERED_APP_NAME` (nom de l'application Metered, sans `.metered.live`) et `METERED_TURN_API_KEY` (clé API du credential TURN). La clé est une variable secrète. Après sauvegarde, redéployer le service. Une fois connecté à KALYTRON, appeler `/api/live-calls/ice-servers` : le JSON doit contenir `turn_configured: true` et au moins une URL `turn:`/`turns:` avec `username` et `credential`. En cas de `false`, vérifier le nom d'application et la clé API du credential dans Metered. Le site garde STUN en secours si Metered n'est pas configuré.
+
+
+## Refonte 2.3.0 — identité, admissions et catalogue
+
+La page publique et les surfaces principales utilisent désormais une identité « atelier académique » (ivoire, prune, vermillon, safran et sauge), des transitions discrètes et des animations de notifications adaptées aux préférences de mouvement. La page d’accueil met en avant les appels, les compétitions et les revenus des tuteurs.
+
+Les inscriptions publiques Étudiant/Tuteur ne demandent aucune confirmation e-mail : activer « Allow new users to sign up » et le fournisseur Email dans Supabase, puis désactiver « Confirm Email ». Le champ e-mail reste l’identifiant Supabase. Chaque compte est créé avec `users.status='pending'`; seul le propriétaire peut accepter ou refuser la demande. La création initiale du propriétaire demeure protégée par `VAGABOND_OWNER_REGISTRATION_PIN`.
+
+Le catalogue public de départ comporte trois cours : Algorithmique et programmation C, Mathématiques fondamentales — L1, et Physique — Mécanique du point. Lors de la première initialisation 2.3, les anciens cours et contenus associés sont archivés et masqués ; ils ne sont pas supprimés physiquement afin de préserver les inscriptions et l’historique des notes/ventes.
+
+Voir `REFONTE_KALYTRON_2.3.md` pour les limites WebRTC, les secrets TURN requis et la liste de validation post-déploiement.

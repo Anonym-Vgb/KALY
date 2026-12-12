@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10233f">
+  <meta name="theme-color" content="#2b1731">
   <meta name="color-scheme" content="light dark">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  <meta name="description" content="KALYTRON Learning, la plateforme pour apprendre, pratiquer et progresser ensemble.">
+  <meta name="description" content="KALYTRON Learning : visioconférence, compétitions académiques et tutorat rémunéré.">
   <style>
     .campus-live-indicator{display:inline-flex;align-items:center;gap:.42rem;white-space:nowrap;border:1px solid var(--line,#dce4ef);border-radius:999px;padding:.36rem .62rem;font-size:.72rem;font-weight:750;color:var(--muted,#667085);background:var(--surface,#fff)}
     .campus-live-indicator .live-dot{width:.48rem;height:.48rem;border-radius:50%;background:#d97706;box-shadow:0 0 0 3px #d977061a}
@@ -20,9 +20,9 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1.6.1-ui-dark-contrast-fix1">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.3.0-studio-redesign">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.3.0-studio-redesign">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=2.3.0-studio-redesign">{% endif %}
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -47,7 +47,7 @@
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}" aria-label="KALYTRON Learning, accueil">
     <img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="48" height="48">
-    <span class="brand-wordmark">KALYTRON <b>Learning</b><small>APPRENDRE · MAÎTRISER · ÉVOLUER</small></span>
+    <span class="brand-wordmark">KALYTRON <b>Learning</b><small>APPRENDRE · SE MESURER · TRANSMETTRE</small></span>
   </a>
   <div class="header-tools">
     {% if current_user and current_user.status=='approved' %}
@@ -270,7 +270,7 @@
 </aside>
 {% endif %}
 <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
-<footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre. Créer. Évoluer.</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>La plateforme pour apprendre, créer et progresser.</span></div></footer>
+<footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre · Se mesurer · Transmettre</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>Visioconférence, compétitions et tutorat sur un même campus.</span></div></footer>
 <script>
 (function(){
  const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');

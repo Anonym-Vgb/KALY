@@ -1,3 +1,5 @@
+> **Document historique obsolète depuis la version 2.3.0.** La confirmation e-mail n’est plus exigée pour créer un compte KALYTRON ; les comptes Étudiant/Tuteur restent en attente d’approbation par le propriétaire. Pour la configuration actuelle, suivre les sections « Inscriptions sur approbation » du `README.md` et le rapport `REFONTE_KALYTRON_2.3.md`.
+
 # KALYTRON Learning 2.2.5 — Authentification, confirmation et e-mails
 
 ## Ce que fait l'application

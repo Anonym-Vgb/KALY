@@ -7,10 +7,11 @@ RESET = (ROOT / 'templates' / 'reset_password.html').read_text(encoding='utf-8')
 SECURITY = (ROOT / 'templates' / 'account_security.html').read_text(encoding='utf-8')
 
 
-def test_email_confirmation_is_enforced_by_supabase_user_timestamp():
-    assert "SUPABASE_REQUIRE_EMAIL_CONFIRMATION" in APP
-    assert "user.get('email_confirmed_at') or user.get('confirmed_at')" in APP
-    assert "Confirme ton adresse e-mail" in APP or "pas encore confirmée" in APP
+def test_email_confirmation_is_not_an_app_activation_gate():
+    assert 'SUPABASE_REQUIRE_EMAIL_CONFIRMATION' in APP  # legacy flag is documented as ignored
+    assert 'Email confirmation is deliberately disabled for this release' in APP
+    assert "user.get('email_confirmed_at') or user.get('confirmed_at')" not in APP
+    assert 'désactive « Confirm Email »' in APP
 
 
 def test_recovery_and_resend_use_supabase_redirects():
@@ -27,9 +28,10 @@ def test_reset_password_updates_supabase_with_bearer_access_token():
     assert "X-CSRFToken" in RESET
 
 
-def test_users_can_reach_password_recovery_and_confirmation_from_login():
+def test_login_offers_password_recovery_without_email_activation_flow():
     assert "url_for('forgot_password')" in AUTH
-    assert "url_for('resend_confirmation')" in AUTH
+    assert "url_for('resend_confirmation')" not in AUTH
+    assert "url_for('resend_confirmation')" in SECURITY
 
 
 def test_authenticated_account_can_change_password():

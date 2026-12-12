@@ -22,7 +22,7 @@ services:
       - key: SUPABASE_REDIRECT_URL
         sync: false
       - key: SUPABASE_REQUIRE_EMAIL_CONFIRMATION
-        value: 'true'
+        value: 'false'
       - key: APP_ORIGIN
         sync: false
       - key: VAGABOND_CRON_SECRET
@@ -48,4 +48,8 @@ services:
       - key: VAGABOND_VAPID_PRIVATE_KEY_B64
         sync: false
       - key: VAGABOND_VAPID_EMAIL
+        sync: false
+      - key: METERED_APP_NAME
+        sync: false
+      - key: METERED_TURN_API_KEY
         sync: false

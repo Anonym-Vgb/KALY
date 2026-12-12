@@ -1,3 +1,13 @@
+# 2.3.0 — Refonte KALYTRON Learning
+
+- Refonte de l’identité visuelle et de l’expérience responsive : palette prune/ivoire/vermillon/safran/sauge, nouvelle marque, transitions et notifications animées avec respect de `prefers-reduced-motion`.
+- Page d’accueil recentrée sur les appels audio/vidéo/partage d’écran, les compétitions académiques et le tutorat rémunéré.
+- Les nouveaux comptes Étudiant/Tuteur sont créés sans confirmation e-mail applicative et demeurent en attente jusqu’à la décision du propriétaire ; les routes d’approbation et de refus sont owner-only.
+- Le fichier `render.yaml` et `.env.example` utilisent `SUPABASE_REQUIRE_EMAIL_CONFIRMATION=false` ; dans Supabase, `Confirm Email` doit également être désactivé et l’inscription publique activée.
+- Catalogue initial réduit à trois parcours : algorithmique et programmation C, mathématiques fondamentales L1, physique — mécanique du point. Les autres cours sont archivés/masqués sans supprimer les historiques, ventes ou inscriptions.
+- Reprise ICE automatique renforcée ; le mode actuel reste en maillage WebRTC P2P jusqu’à six personnes. TURN Metered doit être configuré et les appels réels validés sur plusieurs appareils/réseaux. Un SFU est nécessaire pour les salles plus grandes.
+- Revenus de tutorat, jetons, séances, compétitions et classements existants conservés ; aucune règle financière nouvelle n’est activée sans validation complémentaire.
+
 # 2.2.5 — Confirmation e-mail obligatoire et récupération de compte
 
 - Confirmation e-mail imposée par défaut lors de l’authentification Supabase, contrôlée sur `email_confirmed_at` / `confirmed_at` avant toute connexion.

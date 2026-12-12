@@ -102,11 +102,11 @@ class CampusSmokeTests(unittest.TestCase):
             c=campus.get_db()
             user=c.execute('SELECT role,status FROM users WHERE username=?',('owner_test',)).fetchone()
             self.assertEqual((user['role'],user['status']),('owner','approved'))
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM courses WHERE status=\'published\'').fetchone()[0],27)
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM lessons').fetchone()[0],102)
-            self.assertEqual(c.execute('SELECT COUNT(*) FROM questions').fetchone()[0],3)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM courses WHERE status='published' AND COALESCE(is_hidden,0)=0").fetchone()[0],3)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM lessons WHERE status='published'").fetchone()[0],9)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM questions q JOIN quizzes z ON z.id=q.quiz_id WHERE z.status='published'").fetchone()[0],9)
             self.assertEqual(c.execute('SELECT COUNT(*) FROM subscriptions_future').fetchone()[0],0)
-    def test_public_registration_waits_for_owner_or_authorized_admin_approval(self):
+    def test_public_registration_waits_for_owner_approval(self):
         self.register('owner_test','Propriétaire Test',owner=True)
         self.client.post('/logout',data={'_csrf':self.csrf(path='/dashboard')},follow_redirects=True)
         self.register('student_test','Étudiant Test',approve_fixture=False)
@@ -515,13 +515,27 @@ class CampusSmokeTests(unittest.TestCase):
         other.post('/login',data={'_csrf':token,'username':'admin_test','password':'motdepasse-solide-123'},follow_redirects=True)
         self.assertEqual(other.get('/admin/monitoring').status_code,403)
         owner_token=self.csrf(path='/admin')
-        response=self.client.post(f'/owner/admins/{admin_id}/permissions',data={'_csrf':owner_token,'permission_view_monitoring':'on','permission_approve_accounts':'on'})
+        response=self.client.post(f'/owner/admins/{admin_id}/permissions',data={'_csrf':owner_token,'permission_view_monitoring':'on'})
         self.assertEqual(response.status_code,302)
         self.assertEqual(other.get('/admin/monitoring').status_code,200)
         # Saving an explicit profile with monitoring disabled revokes the capability.
         owner_token=self.csrf(path='/admin')
-        self.client.post(f'/owner/admins/{admin_id}/permissions',data={'_csrf':owner_token,'permission_approve_accounts':'on'})
+        self.client.post(f'/owner/admins/{admin_id}/permissions',data={'_csrf':owner_token})
         self.assertEqual(other.get('/admin/monitoring').status_code,403)
+        # Even a deliberately configured administrator cannot approve a new account.
+        with campus.app.app_context():
+            c=campus.get_db()
+            pending_id=c.execute("INSERT INTO users(username,display_name,password_hash,requested_role,role,status,created_at) VALUES(?,?,?,?,?,?,?)",('pending_admission','Demande en attente',campus.generate_password_hash('motdepasse-solide-123'),'learner','learner','pending',campus.now())).lastrowid
+            c.commit()
+        admin_token=self.csrf(client=other,path='/admin')
+        denied=other.post(f'/admin/users/{pending_id}/approve',data={'_csrf':admin_token})
+        self.assertEqual(denied.status_code,403)
+        owner_token=self.csrf(path='/owner/advanced-console')
+        approved=self.client.post(f'/admin/users/{pending_id}/approve',data={'_csrf':owner_token},follow_redirects=True)
+        self.assertEqual(approved.status_code,200)
+        with campus.app.app_context():
+            status=campus.get_db().execute('SELECT status FROM users WHERE id=?',(pending_id,)).fetchone()['status']
+            self.assertEqual(status,'approved')
 
     def test_video_presentation_supports_common_hosts(self):
         self.assertEqual(campus.video_presentation('https://youtu.be/Abc_123')['kind'], 'embed')

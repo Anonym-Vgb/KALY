@@ -11,7 +11,7 @@ Cette configuration sépare la création d’un compte Supabase de l’autorisat
 5. Render → `kalytron-learning-origin` → Environment : supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`.
 6. Redéployer le service Render.
 
-À chaque inscription Étudiant ou Tuteur, KALYTRON crée le compte Supabase puis une ligne `users` avec `status='pending'` (la colonne de statut du campus est donc `users.status='pending'`). Le compte ne peut pas ouvrir de session de campus tant que le propriétaire ou un administrateur autorisé ne l’a pas approuvé. Une notification est adressée aux responsables autorisés. L’utilisateur peut vérifier son statut sur `/suivi-inscription`.
+À chaque inscription Étudiant ou Tuteur, KALYTRON crée le compte Supabase puis une ligne `users` avec `status='pending'` (la colonne de statut du campus est donc `users.status='pending'`). Le compte ne peut pas ouvrir de session de campus tant que le propriétaire ne l’a pas approuvé. Seul le propriétaire peut accepter ou refuser une demande ; les administrateurs ne disposent pas de cette permission. Une notification interne est adressée au propriétaire. L’utilisateur peut vérifier son statut sur `/suivi-inscription`.
 
 **Important :** ne pas désactiver `Allow new users to sign up` et ne pas désactiver le fournisseur Email. Le réglage Confirm Email est différent du statut d’approbation KALYTRON. La récupération de mot de passe continue d'envoyer un e-mail et peut être limitée par le mailer intégré tant qu'aucun SMTP personnalisé n'est configuré.
 
@@ -38,6 +38,6 @@ Si `turn_configured` reste `false`, vérifier que l'app name est exactement celu
 
 ## C. Aucun changement de schéma
 
-Cette mise à jour ne modifie pas les tables SQL et ne nécessite pas de migration Supabase. Les mécanismes d'approbation `users.status`, les notifications de demandes et les permissions administrateur existants sont conservés.
+Cette mise à jour ne modifie pas les tables SQL et ne nécessite pas de migration Supabase. Les mécanismes d'approbation `users.status` et les notifications de demandes sont conservés. Depuis la version 2.3.0, les décisions d'approbation sont réservées au propriétaire.
 
 Référence API officielle Metered : https://www.metered.ca/docs/turn-rest-api/get-credential/

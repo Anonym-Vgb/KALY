@@ -19,7 +19,7 @@
       {% if mode=='register' %}
       <label>Type de compte demandé<select name="requested_role"><option value="learner">Étudiant</option><option value="teacher">Tuteur / enseignant</option></select></label>
       {% if owner_available %}<div class="owner-claim-card"><label class="checkbox-label"><input id="claim-owner-toggle" type="checkbox" name="claim_owner" value="1"><span><strong>Créer le compte propriétaire du campus</strong><small>Cette option est disponible uniquement si aucun propriétaire n’est encore désigné.</small></span></label><label id="owner-pin-wrap" hidden>Code propriétaire<input name="owner_pin" type="password" autocomplete="off" maxlength="128" placeholder="Saisir le code remis par le responsable"><small>Ce code vérifie que la création du compte est autorisée.</small></label>{% if not owner_pin_configured %}<p class="fineprint">La création de ce compte n’est pas encore disponible.</p>{% endif %}</div>{% endif %}
-      <p class="fineprint">Les demandes Étudiant et Tuteur sont enregistrées puis placées en attente. {% if supabase_auth_enabled %}Supabase gère ton identité et ton mot de passe ; la confirmation par e-mail n’est pas exigée pour déposer une demande. Le propriétaire ou un administrateur autorisé doit approuver ton compte avant tout accès au campus.{% else %}En mode local, la demande reste également en attente de validation avant l’accès au campus.{% endif %}</p>
+      <p class="fineprint">Aucun e-mail de confirmation ne sera envoyé pour activer ton compte. Les demandes Étudiant et Tuteur sont enregistrées puis placées en attente. {% if supabase_auth_enabled %}Supabase gère ton identité et ton mot de passe ; la confirmation par e-mail n’est pas exigée pour déposer une demande. Le propriétaire doit approuver ton compte avant tout accès au campus.{% else %}En mode local, la demande reste en attente de validation par le propriétaire avant l’accès au campus.{% endif %}</p>
       {% endif %}
       <button class="button primary full">{{ 'Créer mon compte' if mode=='register' else 'Se connecter' }}</button>
     </form>
@@ -31,15 +31,8 @@
 <script>
 (()=>{
  const claim=document.getElementById('claim-owner-toggle'),wrap=document.getElementById('owner-pin-wrap'),role=document.querySelector('[name="requested_role"]');
- function sync(){if(wrap)wrap.hidden=!claim?.checked;if(role&&claim?.checked)role.value='learner';if(role)role.disabled=!!claim?.checked;}claim?.addEventListener('change',sync);sync();
- const params=new URLSearchParams((location.hash||'').replace(/^#/,''));
- if(['signup','email'].includes(params.get('type')) && !params.get('error')){
-   const note=document.createElement('div');note.className='flash success';note.textContent='Adresse e-mail confirmée. Tu peux maintenant te connecter ; l’accès pédagogique reste soumis à validation du campus.';
-   document.querySelector('.auth-panel')?.prepend(note);history.replaceState(null,'',location.pathname+location.search);
- } else if(params.get('error')){
-   const note=document.createElement('div');note.className='flash danger';note.textContent=params.get('error_description')||'Le lien de confirmation est invalide ou expiré. Demande un nouvel e-mail.';
-   document.querySelector('.auth-panel')?.prepend(note);history.replaceState(null,'',location.pathname+location.search);
- }
+ function sync(){if(wrap)wrap.hidden=!claim?.checked;if(role&&claim?.checked)role.value='learner';if(role)role.disabled=!!claim?.checked;}
+ claim?.addEventListener('change',sync);sync();
 })();
 </script>
 {% endblock %}
