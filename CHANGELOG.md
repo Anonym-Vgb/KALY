@@ -1,3 +1,15 @@
+## 2.6.0 — 12 décembre 2026
+
+- Réorganisation de la navigation en espaces explicites : Salles & visio, Apprendre, Communauté, Compétitions, Tutorat, Ressources et compte.
+- Ajout des photos de profil : upload authentifié, validation réelle du format image, limites de taille/dimensions, conversion JPEG, stockage durable dans la base et affichage dans les profils, conversations et participants.
+- Ajout du badge « Profil vérifié » attribué/révoqué exclusivement par le propriétaire, avec journal d’audit.
+- Couleurs de chat stables par auteur, avec avatar et badge de vérification dans les conversations privées, le chat général et les groupes.
+- Appels audio/vidéo déplacés vers une salle dédiée `/meeting/<id>` avec pré-connexion, vignette locale réduite/déplaçable, galerie/focus, panneau participants, commandes persistantes et partage d’écran.
+- Correction du lien de retour après un appel direct afin de revenir vers la conversation de l’autre participant.
+- Signalisation WebRTC et ExpressTURN gratuit conservés ; aucune nouvelle variable de relais TURN n’est requise.
+- Migration SQL additive uniquement ; aucune donnée existante n’est supprimée.
+- Tests de contrat 2.6.0 ajoutés et tests de l’atelier 2.5.0 actualisés.
+
 ## 2.5.0 — 12 décembre 2026
 
 - Ajout d'une salle test ouverte aux comptes approuvés, sans paiement ni débit de jetons.

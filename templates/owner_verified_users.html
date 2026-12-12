@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}Profils vérifiés — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">CONFIANCE DU CAMPUS</span><h1>Profils vérifiés</h1><p class="muted">Attribue ou retire le badge de vérification. Seul le propriétaire peut prendre cette décision.</p></div><a class="button secondary" href="{{ url_for('owner_control_center') }}">← Centre de commandement</a></div>
+<section class="panel"><div class="section-heading"><div><h2>Membres approuvés</h2><p class="muted">Le badge est indépendant de l’approbation du compte et du statut tuteur.</p></div><span class="role-pill">{{ users|length }} comptes</span></div>
+<div class="verified-users-list">{% for person in users %}<article class="verified-user-row">
+  <div class="verified-user-identity">
+    {% if person.has_profile_photo %}<img src="{{ url_for('profile_photo',user_id=person.id) }}" alt="" class="verified-user-avatar" loading="lazy">{% else %}<span class="verified-user-avatar">{{ person.display_name[:1]|upper }}</span>{% endif %}
+    <div><strong>{{ person.display_name }} {% if person.is_verified %}<span class="owner-verified-badge" title="Vérifié">✓</span>{% endif %}</strong><small>@{{ person.username }} · {{ roles[person.role] }}</small></div>
+  </div>
+  <form method="post" class="verified-user-action"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="user_id" value="{{ person.id }}"><input name="note" maxlength="240" placeholder="Motif ou note (facultatif)" aria-label="Note pour {{ person.display_name }}">{% if person.is_verified %}<button class="button secondary small" name="action" value="unverify" type="submit">Retirer le badge</button>{% else %}<button class="button primary small" name="action" value="verify" type="submit">Attribuer le badge</button>{% endif %}</form>
+</article>{% else %}<p class="muted">Aucun compte approuvé à gérer.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Historique des décisions</h2><div class="table-wrap"><table><thead><tr><th>Membre</th><th>Décision</th><th>Par</th><th>Date</th><th>Note</th></tr></thead><tbody>{% for item in verification_audit %}<tr><td>{{ item.target_name }}</td><td>{{ 'Badge attribué' if item.action=='verified' else 'Badge retiré' }}</td><td>{{ item.actor_name }}</td><td>{{ item.created_at }}</td><td>{{ item.note or '—' }}</td></tr>{% else %}<tr><td colspan="5">Aucune décision enregistrée pour le moment.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

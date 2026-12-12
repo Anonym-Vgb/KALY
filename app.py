@@ -12,6 +12,7 @@ from flask import Flask, Response, abort, flash, g, jsonify, make_response, redi
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 from werkzeug.middleware.proxy_fix import ProxyFix
+from PIL import Image, ImageOps, UnidentifiedImageError
 from urllib.parse import urlparse, parse_qs, urlencode, urlsplit, urlunsplit
 from database import connect_database, using_postgres
 from owner_security_utils import (generate_totp_secret, verify_totp, generate_recovery_codes, consume_recovery_code, otpauth_uri, protect_totp_secret, reveal_totp_secret, encrypt_owner_payload, decrypt_owner_payload)
@@ -434,6 +435,14 @@ def init_db():
       account_archived INTEGER NOT NULL DEFAULT 0 CHECK(account_archived IN (0,1)),
       account_archived_at TEXT DEFAULT '', account_archived_by INTEGER, account_archived_reason TEXT NOT NULL DEFAULT '',
       account_archived_previous_status TEXT NOT NULL DEFAULT '');
+    CREATE TABLE IF NOT EXISTS user_profile_photos(
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      image_base64 TEXT NOT NULL, mime_type TEXT NOT NULL DEFAULT 'image/jpeg', updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS user_verification_audit(
+      id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      actor_id INTEGER NOT NULL REFERENCES users(id), action TEXT NOT NULL CHECK(action IN ('verified','unverified')),
+      note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_user_verification_audit_user ON user_verification_audit(user_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS auth_sessions(
       session_id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       started_at REAL NOT NULL, last_activity_at REAL NOT NULL DEFAULT 0);
@@ -992,6 +1001,8 @@ def init_db():
         'account_archived': "INTEGER NOT NULL DEFAULT 0", 'account_archived_at': "TEXT DEFAULT ''",
         'account_archived_by': 'INTEGER', 'account_archived_reason': "TEXT NOT NULL DEFAULT ''",
         'account_archived_previous_status': "TEXT NOT NULL DEFAULT ''",
+        'is_verified': 'INTEGER NOT NULL DEFAULT 0', 'verified_at': "TEXT NOT NULL DEFAULT ''",
+        'verified_by': 'INTEGER',
     }.items():
         if col not in user_columns:
             conn.execute(f'ALTER TABLE users ADD COLUMN {col} {definition}')
@@ -1676,6 +1687,16 @@ def activate_login_session(user_id):
     return sid
 
 
+def chat_user_color(user_id):
+    # Stable, high-contrast colors: the same user keeps the same accent after reload.
+    palette = ('#8A3D58', '#245C78', '#6A4D91', '#286A55', '#86511F', '#3F5C9A', '#8B4937', '#496A70')
+    try:
+        uid = int(user_id)
+    except (TypeError, ValueError):
+        uid = 0
+    return palette[abs(uid * 2654435761) % len(palette)]
+
+app.jinja_env.globals['chat_user_color'] = chat_user_color
 app.jinja_env.globals['csrf_token'] = csrf_token
 app.jinja_env.globals['shared_media_url'] = shared_media_url
 app.jinja_env.globals['tutor_session_media_url'] = tutor_session_media_url
@@ -2888,8 +2909,9 @@ def append_session_journal(c, session_id, author_id, entry_type, topic, activiti
 @app.context_processor
 def inject_globals():
     user=getattr(g,'user',None)
-    unread=0; unread_messages=0
+    unread=0; unread_messages=0; profile_has_photo=False
     if user and user['status']=='approved':
+        profile_has_photo=bool(get_db().execute('SELECT 1 FROM user_profile_photos WHERE user_id=?',(user['id'],)).fetchone())
         unread=get_db().execute('SELECT COUNT(*) FROM notifications WHERE user_id=? AND read_at IS NULL',(user['id'],)).fetchone()[0]
         direct_unread=get_db().execute('SELECT COUNT(*) FROM direct_messages WHERE recipient_id=? AND read_at IS NULL',(user['id'],)).fetchone()[0]
         community_unread=get_db().execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND kind='community_message' AND read_at IS NULL",(user['id'],)).fetchone()[0]
@@ -2912,7 +2934,7 @@ def inject_globals():
                 remaining = max(0, int(SESSION_TTL_SECONDS - (time.time() - last_activity)))
             except (TypeError, ValueError):
                 remaining = 0
-    return {'current_user': user, 'current_year': datetime.now().year, 'unread_notifications': unread, 'unread_messages': unread_messages, 'onboarding_guide': guide, 'show_onboarding': first_visit, 'session_remaining_seconds': remaining, 'session_ttl_seconds': SESSION_TTL_SECONDS, 'active_disciplinary_cases': active_disciplinary_cases, 'commercial_mode': setting_int('commercial_mode',0)==1, 'token_price_fcfa': setting_int('token_price_fcfa',100), 'orange_money_number': setting_value('orange_money_number','54513398'), 'student_exchange_fee_percent': setting_value('student_exchange_fee_percent','0'), 'tutor_exchange_fee_percent': setting_value('tutor_exchange_fee_percent','5'), 'tutor_session_evaluation_min_questions': setting_int('tutor_session_evaluation_min_questions',5), 'tutor_session_homework_min_questions': setting_int('tutor_session_homework_min_questions',10)}
+    return {'current_user': user, 'profile_has_photo': profile_has_photo, 'current_year': datetime.now().year, 'unread_notifications': unread, 'unread_messages': unread_messages, 'onboarding_guide': guide, 'show_onboarding': first_visit, 'session_remaining_seconds': remaining, 'session_ttl_seconds': SESSION_TTL_SECONDS, 'active_disciplinary_cases': active_disciplinary_cases, 'commercial_mode': setting_int('commercial_mode',0)==1, 'token_price_fcfa': setting_int('token_price_fcfa',100), 'orange_money_number': setting_value('orange_money_number','54513398'), 'student_exchange_fee_percent': setting_value('student_exchange_fee_percent','0'), 'tutor_exchange_fee_percent': setting_value('tutor_exchange_fee_percent','5'), 'tutor_session_evaluation_min_questions': setting_int('tutor_session_evaluation_min_questions',5), 'tutor_session_homework_min_questions': setting_int('tutor_session_homework_min_questions',10)}
 
 def login_required(fn):
     @wraps(fn)
@@ -4512,10 +4534,134 @@ def redeem_course(course_id):
         c.rollback(); flash('Cette opération a déjà été traitée.', 'warning')
     return redirect(url_for('tokens'))
 
+@app.route('/profile/photo', methods=['POST'])
+@login_required
+def update_profile_photo():
+    'Store a normalized, re-encoded avatar in the database (durable across Render deploys).'
+    c = get_db()
+    action = str(request.form.get('action', 'upload')).strip().lower()
+    if action == 'delete':
+        c.execute('DELETE FROM user_profile_photos WHERE user_id=?', (g.user['id'],))
+        c.commit()
+        flash('Photo de profil retirée.', 'success')
+        return redirect(url_for('public_profile', user_id=g.user['id']))
+    upload = request.files.get('profile_photo')
+    if not upload or not upload.filename:
+        flash('Choisis une image avant de l’envoyer.', 'warning')
+        return redirect(url_for('public_profile', user_id=g.user['id']))
+    raw = upload.stream.read(4 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 4 * 1024 * 1024:
+        flash('La photo doit peser au maximum 4 Mo.', 'danger')
+        return redirect(url_for('public_profile', user_id=g.user['id']))
+    try:
+        image = Image.open(io.BytesIO(raw))
+        if image.format not in ('JPEG', 'PNG', 'WEBP', 'GIF'):
+            raise ValueError('Format non autorisé. Utilise JPG, PNG ou WEBP.')
+        if image.width > 6000 or image.height > 6000 or image.width * image.height > 20_000_000:
+            raise ValueError('Image trop grande. Limite : 6 000 px par côté et 20 mégapixels.')
+        image.verify()
+        image = Image.open(io.BytesIO(raw))
+        if image.width > 6000 or image.height > 6000 or image.width * image.height > 20_000_000:
+            raise ValueError('Image trop grande. Limite : 6 000 px par côté et 20 mégapixels.')
+        image = ImageOps.exif_transpose(image)
+        if getattr(image, 'is_animated', False):
+            image.seek(0)
+        image.thumbnail((640, 640), Image.Resampling.LANCZOS)
+        if image.mode in ('RGBA', 'LA') or 'transparency' in image.info:
+            rgba = image.convert('RGBA')
+            background = Image.new('RGB', rgba.size, (250, 247, 241))
+            background.paste(rgba, mask=rgba.getchannel('A'))
+            image = background
+        else:
+            image = image.convert('RGB')
+        encoded = io.BytesIO()
+        quality = 88
+        image.save(encoded, format='JPEG', quality=quality, optimize=True, progressive=True)
+        while encoded.tell() > 350 * 1024 and quality > 55:
+            quality -= 7
+            encoded = io.BytesIO()
+            image.save(encoded, format='JPEG', quality=quality, optimize=True, progressive=True)
+        photo_b64 = base64.b64encode(encoded.getvalue()).decode('ascii')
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as exc:
+        flash(str(exc) if isinstance(exc, ValueError) else 'Image illisible. Choisis une photo JPG, PNG ou WEBP valide.', 'danger')
+        return redirect(url_for('public_profile', user_id=g.user['id']))
+    c.execute('''INSERT INTO user_profile_photos(user_id,image_base64,mime_type,updated_at) VALUES(?,?,?,?)
+                 ON CONFLICT(user_id) DO UPDATE SET image_base64=excluded.image_base64,mime_type=excluded.mime_type,updated_at=excluded.updated_at''',
+              (g.user['id'], photo_b64, 'image/jpeg', now()))
+    log_action('profile_photo_updated', 'user', g.user['id'], 'Photo normalisée en JPEG; contenu binaire absent du journal.')
+    c.commit()
+    flash('Photo de profil mise à jour.', 'success')
+    return redirect(url_for('public_profile', user_id=g.user['id']))
+
+
+@app.route('/profile/<int:user_id>/photo')
+@login_required
+def profile_photo(user_id):
+    c = get_db()
+    owner = c.execute('SELECT id,status FROM users WHERE id=?', (user_id,)).fetchone()
+    if not owner or (owner['status'] != 'approved' and int(user_id) != int(g.user['id']) and g.user['role'] != 'owner'):
+        abort(404)
+    row = c.execute('SELECT image_base64,mime_type FROM user_profile_photos WHERE user_id=?', (user_id,)).fetchone()
+    if not row:
+        abort(404)
+    try:
+        content = base64.b64decode(row['image_base64'], validate=True)
+    except Exception:
+        abort(404)
+    response = send_file(io.BytesIO(content), mimetype='image/jpeg', max_age=300, conditional=True)
+    response.headers['Cache-Control'] = 'private, max-age=300'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.route('/owner/verified-users', methods=['GET', 'POST'])
+@roles_required('owner')
+def owner_verified_users():
+    c = get_db()
+    if request.method == 'POST':
+        try:
+            target_id = int(request.form.get('user_id', '0'))
+        except (TypeError, ValueError):
+            abort(400)
+        target = c.execute("SELECT id,display_name,role,status,is_verified FROM users WHERE id=?", (target_id,)).fetchone()
+        if not target or target_id == int(g.user['id']) or target['status'] != 'approved':
+            abort(404)
+        action = str(request.form.get('action', '')).strip().lower()
+        if action not in ('verify', 'unverify'):
+            abort(400)
+        verified = 1 if action == 'verify' else 0
+        note = str(request.form.get('note', '')).strip()[:240]
+        if int(target['is_verified'] or 0) != verified:
+            stamp = now()
+            c.execute('UPDATE users SET is_verified=?,verified_at=?,verified_by=? WHERE id=?',
+                      (verified, stamp if verified else '', int(g.user['id']) if verified else None, target_id))
+            c.execute('INSERT INTO user_verification_audit(user_id,actor_id,action,note,created_at) VALUES(?,?,?,?,?)',
+                      (target_id, int(g.user['id']), 'verified' if verified else 'unverified', note, stamp))
+            create_notification(c, target_id, 'account_verified' if verified else 'account_unverified',
+                                'Profil vérifié' if verified else 'Vérification retirée',
+                                'Le propriétaire a confirmé ton profil.' if verified else 'Le propriétaire a retiré le badge de vérification de ton profil.',
+                                url_for('public_profile', user_id=target_id),
+                                f'owner-verification:{target_id}:{int(verified)}:{stamp}')
+            log_action('user_verified' if verified else 'user_unverified', 'user', target_id,
+                       f'owner decision; note={note[:120]}')
+            c.commit()
+            flash('Badge vérifié attribué.' if verified else 'Badge vérifié retiré.', 'success')
+        else:
+            flash('Le statut du badge est déjà celui demandé.', 'info')
+        return redirect(url_for('owner_verified_users'))
+    users = c.execute('''SELECT u.id,u.username,u.display_name,u.role,u.status,u.is_verified,u.verified_at,
+                        EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS has_profile_photo
+                        FROM users u WHERE u.status='approved' AND u.role<>'owner' ORDER BY u.is_verified DESC,u.display_name''').fetchall()
+    audit = c.execute('''SELECT a.*,u.display_name AS target_name,actor.display_name AS actor_name
+                         FROM user_verification_audit a JOIN users u ON u.id=a.user_id
+                         JOIN users actor ON actor.id=a.actor_id ORDER BY a.id DESC LIMIT 60''').fetchall()
+    return render_template('owner_verified_users.html', users=users, verification_audit=audit)
+
+
 @app.route('/profile/<int:user_id>')
 @login_required
 def public_profile(user_id):
-    c=get_db(); user=c.execute("SELECT id,username,display_name,role,status,created_at FROM users WHERE id=? AND status='approved'",(user_id,)).fetchone()
+    c=get_db(); user=c.execute("SELECT u.id,u.username,u.display_name,u.role,u.status,u.created_at,u.is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS has_profile_photo FROM users u WHERE u.id=? AND u.status='approved'",(user_id,)).fetchone()
     if not user: abort(404)
     tutor_details = c.execute("SELECT headline,subjects,bio,qualifications FROM tutor_profiles WHERE user_id=? AND status='approved'",(user_id,)).fetchone() if user['role'] in ('teacher','owner','admin') else None
     xp=c.execute('SELECT COALESCE(SUM(amount),0) FROM xp_ledger WHERE user_id=?',(user_id,)).fetchone()[0]
@@ -5078,9 +5224,9 @@ def group_detail(group_id):
     member=c.execute('SELECT 1 FROM group_members WHERE group_id=? AND user_id=?',(group_id,g.user['id'])).fetchone()
     if group['owner_id']!=g.user['id'] and not member and g.user['role'] not in ('owner','admin'): abort(403)
     active_sanctions=c.execute("SELECT * FROM group_sanctions WHERE group_id=? AND lifted_at='' AND (expires_at='' OR expires_at>?) ORDER BY id DESC",(group_id,now())).fetchall()
-    members=c.execute('SELECT u.id,u.display_name,u.role FROM group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=? ORDER BY u.display_name',(group_id,)).fetchall()
+    members=c.execute('SELECT u.id,u.display_name,u.role,u.is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS has_profile_photo FROM group_members m JOIN users u ON u.id=m.user_id WHERE m.group_id=? ORDER BY u.display_name',(group_id,)).fetchall()
     docs=c.execute('SELECT d.*,u.display_name FROM group_documents d JOIN users u ON u.id=d.uploader_id WHERE d.group_id=? ORDER BY d.id DESC',(group_id,)).fetchall()
-    messages=c.execute('SELECT gm.*,u.display_name,u.role AS sender_role,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM group_messages gm JOIN users u ON u.id=gm.sender_id LEFT JOIN shared_media_assets a ON a.id=gm.attachment_asset_id WHERE gm.group_id=? ORDER BY gm.id DESC LIMIT 150',(group_id,)).fetchall()[::-1]
+    messages=c.execute('SELECT gm.*,u.display_name,u.role AS sender_role,u.is_verified AS sender_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS sender_has_photo,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM group_messages gm JOIN users u ON u.id=gm.sender_id LEFT JOIN shared_media_assets a ON a.id=gm.attachment_asset_id WHERE gm.group_id=? ORDER BY gm.id DESC LIMIT 150',(group_id,)).fetchall()[::-1]
     c.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL AND target_url=?",(now(),g.user['id'],url_for('group_detail',group_id=group_id)))
     c.commit()
     return render_template('group_detail.html',group=group,members=members,docs=docs,messages=messages,active_sanctions=active_sanctions)
@@ -5158,8 +5304,8 @@ def group_download(doc_id):
 @app.route('/community')
 @login_required
 def community():
-    c=get_db(); messages=c.execute('SELECT m.*,u.display_name,u.role AS sender_role,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM community_messages m JOIN users u ON u.id=m.user_id LEFT JOIN shared_media_assets a ON a.id=m.attachment_asset_id ORDER BY m.id DESC LIMIT 100').fetchall()[::-1]; chat_open=c.execute("SELECT value FROM app_settings WHERE key='community_open'").fetchone(); chat_open=(chat_open['value']!='0') if chat_open else True
-    users=c.execute("SELECT id,display_name,role FROM users WHERE status='approved' AND id<>? ORDER BY display_name",(g.user['id'],)).fetchall()
+    c=get_db(); messages=c.execute('SELECT m.*,u.display_name,u.role AS sender_role,u.is_verified AS sender_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS sender_has_photo,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM community_messages m JOIN users u ON u.id=m.user_id LEFT JOIN shared_media_assets a ON a.id=m.attachment_asset_id ORDER BY m.id DESC LIMIT 100').fetchall()[::-1]; chat_open=c.execute("SELECT value FROM app_settings WHERE key='community_open'").fetchone(); chat_open=(chat_open['value']!='0') if chat_open else True
+    users=c.execute("SELECT u.id,u.display_name,u.role,u.is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS has_profile_photo FROM users u WHERE u.status='approved' AND u.id<>? ORDER BY u.display_name",(g.user['id'],)).fetchall()
     pref=c.execute('SELECT * FROM notification_preferences WHERE user_id=?',(g.user['id'],)).fetchone()
     pending_media_count=0
     if g.user['role']=='owner':
@@ -5172,7 +5318,7 @@ def community():
 def community_messages_api():
     try: after=max(0,int(request.args.get('after','0')))
     except ValueError: abort(400)
-    rows=get_db().execute('SELECT m.id,m.user_id,m.message,m.created_at,m.attachment_asset_id,u.display_name,u.role AS sender_role,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM community_messages m JOIN users u ON u.id=m.user_id LEFT JOIN shared_media_assets a ON a.id=m.attachment_asset_id WHERE m.id>? ORDER BY m.id ASC LIMIT 100',(after,)).fetchall()
+    rows=get_db().execute('SELECT m.id,m.user_id,m.message,m.created_at,m.attachment_asset_id,u.display_name,u.role AS sender_role,u.is_verified AS sender_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS sender_has_photo,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM community_messages m JOIN users u ON u.id=m.user_id LEFT JOIN shared_media_assets a ON a.id=m.attachment_asset_id WHERE m.id>? ORDER BY m.id ASC LIMIT 100',(after,)).fetchall()
     return jsonify([dict(r) for r in rows])
 
 @app.route('/owner/community/toggle',methods=['POST'])
@@ -5234,7 +5380,8 @@ def community_send():
         log_action('community_message_sent','message',cur.lastrowid,'message text omitted from audit log'); c.commit()
         if wants_json:
             asset=_asset_dict(c,asset_id)
-            payload={'id':cur.lastrowid,'user_id':g.user['id'],'message':display_msg,'created_at':now(),'display_name':g.user['display_name'],'sender_role':g.user['role'],'attachment_asset_id':asset_id}
+            sender_meta=c.execute('SELECT is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=users.id) AS sender_has_photo FROM users WHERE id=?',(g.user['id'],)).fetchone()
+            payload={'id':cur.lastrowid,'user_id':g.user['id'],'message':display_msg,'created_at':now(),'display_name':g.user['display_name'],'sender_role':g.user['role'],'sender_verified':bool(sender_meta['is_verified']),'sender_has_photo':bool(sender_meta['sender_has_photo']),'attachment_asset_id':asset_id}
             if asset: payload.update({'attachment_name':asset['original_name'],'attachment_mime':asset['mime_type'],'attachment_status':asset['status'],'attachment_certification_label':asset['certification_label']})
             return jsonify({'ok':True,'message':payload}),201
     return redirect(url_for('community'))
@@ -5259,7 +5406,7 @@ def direct_messages_api(user_id):
     if not target: abort(404)
     try: after=max(0,int(request.args.get('after','0')))
     except ValueError: abort(400)
-    rows=c.execute('''SELECT d.id,d.sender_id,d.recipient_id,d.message,d.created_at,d.attachment_asset_id,u.display_name,u.role AS sender_role,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN shared_media_assets a ON a.id=d.attachment_asset_id
+    rows=c.execute('''SELECT d.id,d.sender_id,d.recipient_id,d.message,d.created_at,d.attachment_asset_id,u.display_name,u.role AS sender_role,u.is_verified AS sender_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS sender_has_photo,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN shared_media_assets a ON a.id=d.attachment_asset_id
       WHERE d.id>? AND ((d.sender_id=? AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=?)) ORDER BY d.id ASC LIMIT 100''',(after,g.user['id'],user_id,user_id,g.user['id'])).fetchall()
     c.execute('UPDATE direct_messages SET read_at=COALESCE(read_at,?) WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',(now(),user_id,g.user['id']))
     c.execute("UPDATE notifications SET read_at=COALESCE(read_at,?) WHERE user_id=? AND kind='direct_message' AND target_url=?",(now(),g.user['id'],url_for('direct_chat',user_id=user_id)))
@@ -5283,7 +5430,7 @@ def report_direct_message(message_id):
 @login_required
 def direct_chat(user_id):
     if user_id==g.user['id']: abort(400)
-    c=get_db(); target=c.execute("SELECT id,display_name,role FROM users WHERE id=? AND status='approved'",(user_id,)).fetchone()
+    c=get_db(); target=c.execute("SELECT u.id,u.display_name,u.role,u.is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS has_profile_photo FROM users u WHERE u.id=? AND u.status='approved'",(user_id,)).fetchone()
     if not target: abort(404)
     if request.method=='POST':
         wants_json=request.accept_mimetypes.best=='application/json' or request.headers.get('X-Requested-With')=='XMLHttpRequest'
@@ -5309,13 +5456,14 @@ def direct_chat(user_id):
             log_action('direct_message_sent','direct_message',cur.lastrowid,f'to={user_id}; content omitted'); c.commit()
             if wants_json:
                 asset=_asset_dict(c,asset_id)
-                payload={'id':cur.lastrowid,'sender_id':g.user['id'],'recipient_id':user_id,'message':display_msg,'created_at':now(),'display_name':g.user['display_name'],'sender_role':g.user['role'],'attachment_asset_id':asset_id}
+                sender_meta=c.execute('SELECT is_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=users.id) AS has_profile_photo FROM users WHERE id=?',(g.user['id'],)).fetchone()
+                payload={'id':cur.lastrowid,'sender_id':g.user['id'],'recipient_id':user_id,'message':display_msg,'created_at':now(),'display_name':g.user['display_name'],'sender_role':g.user['role'],'sender_verified':bool(sender_meta['is_verified']) if sender_meta else False,'sender_has_photo':bool(sender_meta['has_profile_photo']) if sender_meta else False,'attachment_asset_id':asset_id}
                 if asset: payload.update({'attachment_name':asset['original_name'],'attachment_mime':asset['mime_type'],'attachment_status':asset['status'],'attachment_certification_label':asset['certification_label']})
                 return jsonify({'ok':True,'message':payload}),201
         return redirect(url_for('direct_chat',user_id=user_id))
     c.execute('UPDATE direct_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL',(now(),user_id,g.user['id']))
     c.execute("UPDATE notifications SET read_at=COALESCE(read_at,?) WHERE user_id=? AND kind='direct_message' AND target_url=?",(now(),g.user['id'],url_for('direct_chat',user_id=user_id)))
-    messages=c.execute('SELECT d.*,u.role AS sender_role,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN shared_media_assets a ON a.id=d.attachment_asset_id WHERE (d.sender_id=? AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=?) ORDER BY d.id LIMIT 300',(g.user['id'],user_id,user_id,g.user['id'])).fetchall(); c.commit()
+    messages=c.execute('SELECT d.*,u.role AS sender_role,u.is_verified AS sender_verified,EXISTS(SELECT 1 FROM user_profile_photos p WHERE p.user_id=u.id) AS sender_has_photo,a.original_name AS attachment_name,a.mime_type AS attachment_mime,a.status AS attachment_status,a.certification_label AS attachment_certification_label FROM direct_messages d JOIN users u ON u.id=d.sender_id LEFT JOIN shared_media_assets a ON a.id=d.attachment_asset_id WHERE (d.sender_id=? AND d.recipient_id=?) OR (d.sender_id=? AND d.recipient_id=?) ORDER BY d.id LIMIT 300',(g.user['id'],user_id,user_id,g.user['id'])).fetchall(); c.commit()
     return render_template('direct_chat.html',target=target,messages=messages,live_call_context_type='direct',live_call_context_id=target['id'],live_call_candidates=[target])
 
 @app.route('/messages')
@@ -10031,7 +10179,7 @@ def _live_call_context(context_type, context_id, user_id, include_candidates=Tru
         low, high = sorted((int(user_id), int(context_id)))
         key = f'direct:{low}:{high}'
         return {'type': context_type, 'id': context_id, 'key': key, 'title': f'Conversation avec {target["display_name"]}',
-                'candidates': [target], 'notification_url': url_for('direct_chat', user_id=user_id), 'target': target}
+                'candidates': [target], 'notification_url': url_for('direct_chat', user_id=context_id), 'target': target}
     if context_type == 'workspace':
         # Workspace id 0 is a reserved public practice room. Real tutor_workspaces use
         # positive auto-increment IDs, so this reuses the existing live_calls constraint
@@ -10081,7 +10229,7 @@ def _live_call_dict(c, call, viewer_id):
         return None
     item = {key: call[key] for key in call.keys()}
     rows = c.execute('''SELECT p.call_id,p.user_id,p.status,p.invited_at,p.responded_at,p.joined_at,p.last_seen_at,p.left_at,p.duration_seconds,
-                               u.display_name,u.role
+                               u.display_name,u.role,u.is_verified,EXISTS(SELECT 1 FROM user_profile_photos ph WHERE ph.user_id=u.id) AS has_profile_photo
                         FROM live_call_participants p JOIN users u ON u.id=p.user_id
                         WHERE p.call_id=? ORDER BY CASE WHEN p.user_id=? THEN 0 ELSE 1 END,u.display_name''',
                      (call['id'], viewer_id)).fetchall()
@@ -10286,7 +10434,40 @@ def _expressturn_ice_servers():
     ]
 
 
-@app.route('/api/live-calls/ice-servers', methods=['GET'])
+@app.route('/meeting/<int:call_id>')
+@login_required
+def meeting_room(call_id):
+    'Dedicated, participant-only meeting view, separated from chat/course chrome.'
+    c = get_db()
+    call = c.execute('SELECT * FROM live_calls WHERE id=?', (call_id,)).fetchone()
+    member = c.execute('SELECT status FROM live_call_participants WHERE call_id=? AND user_id=?',
+                       (call_id, int(g.user['id']))).fetchone()
+    if not call or not member or member['status'] not in ('invited', 'postponed', 'joined'):
+        abort(404)
+    if call['status'] == 'ended':
+        flash('Cette réunion est terminée.', 'info')
+        return redirect(url_for('session_test_room'))
+    if call['context_type'] == 'direct':
+        other = c.execute('SELECT user_id FROM live_call_participants WHERE call_id=? AND user_id<>? ORDER BY user_id LIMIT 1',
+                          (call_id, int(g.user['id']))).fetchone()
+        if not other:
+            abort(404)
+        context_id = int(other['user_id'])
+    else:
+        context_id = int(call['context_id'] or 0)
+    context = _live_call_context(call['context_type'], context_id, g.user['id'], include_candidates=True)
+    c.commit()
+    return render_template('meeting_room.html',
+                           meeting_call_id=call_id,
+                           context_return_url=context.get('notification_url', url_for('session_test_room')),
+                           meeting_title=context.get('title', 'Réunion KALYTRON'),
+                           live_call_context_type=context['type'],
+                           live_call_context_id=context['id'],
+                           live_call_candidates=context.get('candidates', []),
+                           meeting_page=True)
+
+
+@app.route('/api/live-calls/ice-servers')
 @login_required
 def live_call_ice_servers_api():
     """Issue TURN ICE configuration only to an authenticated campus account."""

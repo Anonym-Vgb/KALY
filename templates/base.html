@@ -20,9 +20,9 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.5.0-code-lab">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.5.0-code-lab">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.5.0-code-lab">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.6.0">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.6.0">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.6.0">{% endif %}{% if request.endpoint=='meeting_room' %}<link rel="stylesheet" href="{{ url_for('static',filename='meeting.css') }}?v=2.6.0">{% endif %}
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -42,7 +42,7 @@
     @media(prefers-reduced-motion:reduce){.drag-sort-list li,.announcement-popup,.toast-item{animation:none!important;transition:none!important}}
   </style>
 </head>
-<body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %} owner-suite-theme{% endif %}">
+<body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %} owner-suite-theme{% endif %}{% if request.endpoint=='meeting_room' %} meeting-page{% endif %}">
 <a class="skip-link" href="#main-content">Aller au contenu principal</a>
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}" aria-label="KALYTRON Learning, accueil">
@@ -53,7 +53,6 @@
     {% if current_user and current_user.status=='approved' %}
     {% if active_disciplinary_cases %}<a class="header-guide-link" href="{{ url_for('discipline_page') }}">Convocation</a>{% endif %}
     <button type="button" class="header-back-button" data-global-back title="Revenir à la page précédente" aria-label="Retour à la page précédente">← <span>Retour</span></button>
-    <a class="header-guide-link session-test-header-link" href="{{ url_for('session_test_room') }}" title="Essayer les appels et l’atelier de programmation">⌘ Salle test</a>
     <span class="campus-live-indicator is-reconnecting" id="campus-live-status" role="status" aria-live="polite" title="Mises à jour du campus en direct"><i class="live-dot"></i><span class="live-label">Connexion live…</span></span>
     <a class="header-guide-link" href="{{ url_for('onboarding_guide') }}" title="Consulter le guide de démarrage">Guide</a>
     <a class="header-guide-link" href="{{ url_for('account_security') }}" title="Gérer le mot de passe et la sécurité du compte">Sécurité</a>
@@ -69,7 +68,7 @@
   <nav id="main-nav" aria-label="Navigation principale">
     {% if current_user and current_user.status=='approved' %}
       <a class="nav-home" href="{{ url_for('owner_control_center') if current_user.role=='owner' else (url_for('admin') if current_user.role=='admin' else url_for('dashboard')) }}">{{ 'Centre de commandement' if current_user.role=='owner' else ('Console de gestion' if current_user.role=='admin' else 'Accueil') }}</a>
-      <a class="nav-home nav-session-test" href="{{ url_for('session_test_room') }}">⌘ Salle test</a>
+      <details class="nav-group"><summary>Salles &amp; visio <span class="chevron">⌄</span></summary><div class="nav-menu"><a href="{{ url_for('session_test_room') }}"><span class="nav-menu-icon">◉</span><span><b>Salle de démonstration</b><small>Tester audio, vidéo et programmation</small></span></a>{% if current_user.role not in ['owner','admin'] or current_user.role=='owner' or admin_has_permission('manage_workspaces') %}<a href="{{ url_for('workspaces_page') }}"><span class="nav-menu-icon">▦</span><span><b>Salles de travail</b><small>Sessions encadrées et espaces privés</small></span></a>{% endif %}</div></details>
       {% if current_user.role not in ['owner','admin'] %}
       <details class="nav-group"><summary>Apprendre <span class="chevron">⌄</span></summary><div class="nav-menu">
         {% if current_user.role=='learner' %}<a href="{{ url_for('course_access') }}"><span class="nav-menu-icon">＋</span><span><b>Demander l’accès aux cours</b><small>Envoyer ou suivre une demande</small></span></a>{% endif %}
@@ -84,14 +83,18 @@
         <a href="{{ url_for('inbox') }}"><span class="nav-menu-icon">✉</span><span><b>Messages</b><small>Conversations privées</small></span><span class="nav-count" id="message-count" {% if not unread_messages %}hidden{% endif %}>{{ unread_messages if unread_messages else '' }}</span></a>
         <a href="{{ url_for('community') }}"><span class="nav-menu-icon">☷</span><span><b>Forum du campus</b><small>Échanger des idées</small></span></a>
         <a href="{{ url_for('announcements_page') }}"><span class="nav-menu-icon">📣</span><span><b>Annonces générales</b><small>Informations officielles</small></span></a>
-        <a href="{{ url_for('workspaces_page') }}"><span class="nav-menu-icon">▦</span><span><b>Espaces privés</b><small>Travail encadré avec un tuteur</small></span></a>
-        <a href="{{ url_for('duels') }}"><span class="nav-menu-icon">⚡</span><span><b>Défis & duels</b><small>Se mesurer amicalement</small></span></a>
-        <a href="{{ url_for('competitions') }}"><span class="nav-menu-icon">♜</span><span><b>Compétitions</b><small>Relever des défis</small></span></a>
-        <a href="{{ url_for('subject_rankings') }}"><span class="nav-menu-icon">★</span><span><b>Classements</b><small>Découvrir les progrès</small></span></a>
+      </div></details>
+      <details class="nav-group"><summary>Compétitions <span class="chevron">⌄</span></summary><div class="nav-menu">
+        <a href="{{ url_for('competitions') }}"><span class="nav-menu-icon">♜</span><span><b>Compétitions académiques</b><small>Participer aux épreuves</small></span></a>
+        <a href="{{ url_for('duels') }}"><span class="nav-menu-icon">⚡</span><span><b>Défis & duels</b><small>Se mesurer aux autres</small></span></a>
+        <a href="{{ url_for('subject_rankings') }}"><span class="nav-menu-icon">★</span><span><b>Classements</b><small>Suivre les résultats</small></span></a>
+      </div></details>
+      <details class="nav-group"><summary>Tutorat <span class="chevron">⌄</span></summary><div class="nav-menu">
+        <a href="{{ url_for('tutors_directory') }}"><span class="nav-menu-icon">♧</span><span><b>Trouver un tuteur</b><small>Voir les profils approuvés</small></span></a>
+        {% if commercial_mode %}<a href="{{ url_for('tutor_market_requests') }}"><span class="nav-menu-icon">⇄</span><span><b>Marché du tutorat</b><small>Proposer ou demander une séance</small></span></a><a href="{{ url_for('tutor_subscriptions') }}"><span class="nav-menu-icon">↻</span><span><b>Programmes mensuels</b><small>Suivre un accompagnement</small></span></a><a href="{{ url_for('tutor_sessions') }}"><span class="nav-menu-icon">◷</span><span><b>Mes séances</b><small>Planning et suivi</small></span></a>{% endif %}
       </div></details>
       <details class="nav-group"><summary>Ressources <span class="chevron">⌄</span></summary><div class="nav-menu">
         <a href="{{ url_for('media_room') }}"><span class="nav-menu-icon">▣</span><span><b>Médiathèque</b><small>Supports et documents</small></span></a>
-        <a href="{{ url_for('tutors_directory') }}"><span class="nav-menu-icon">♧</span><span><b>Tuteurs</b><small>Trouver un accompagnement</small></span></a>
         <a href="{{ url_for('public_profile',user_id=current_user.id) }}"><span class="nav-menu-icon">◉</span><span><b>Mon profil</b><small>Gérer mon espace</small></span></a>
         <a href="{{ url_for('perk_shop') }}"><span class="nav-menu-icon">◇</span><span><b>Récompenses du campus</b><small>Badges et avantages symboliques</small></span></a>
         <a href="{{ url_for('elections') }}"><span class="nav-menu-icon">▥</span><span><b>Vie du campus</b><small>Élections et participation</small></span></a>
@@ -118,14 +121,13 @@
         {% if admin_has_permission('manage_tutor_profiles') %}<a href="{{ url_for('admin_tutor_profiles') }}"><span class="nav-menu-icon">♧</span><span><b>Profils de tuteurs</b><small>Valider les profils soumis</small></span></a>{% endif %}{% if current_user.role=='owner' %}<a href="{{ url_for('owner_content_moderation') }}"><span class="nav-menu-icon">▣</span><span><b>Modération des contenus</b><small>Qualité du campus</small></span></a><a href="{{ url_for('owner_media_review') }}"><span class="nav-menu-icon">▣</span><span><b>Vérification photos & vidéos</b><small>Contrôler et certifier les médias</small></span></a><a href="{{ url_for('owner_bot_settings') }}"><span class="nav-menu-icon">✦</span><span><b>Paramètres de Bot Campus</b><small>Règles, notifications et automatisations</small></span></a><a href="{{ url_for('owner_reports') }}"><span class="nav-menu-icon">⚑</span><span><b>Signalements</b><small>Examiner les alertes</small></span></a><a href="{{ url_for('owner_judgment') }}"><span class="nav-menu-icon">⚖</span><span><b>Jugement & convocations</b><small>Dossiers à partir de 5 signalements</small></span></a><a href="{{ url_for('owner_commerce') }}"><span class="nav-menu-icon">¤</span><span><b>Gestion commerciale</b><small>Mode, paiements, caisse et frais</small></span></a><a href="{{ url_for('owner_commerce_tracking') }}"><span class="nav-menu-icon">⇄</span><span><b>Suivi des transactions</b><small>Élèves, tuteurs, séances et règlements</small></span></a><a href="{{ url_for('owner_complaints') }}"><span class="nav-menu-icon">⚑</span><span><b>Réclamations</b><small>Traiter les dossiers confidentiels</small></span></a><a href="{{ url_for('owner_tutor_documents') }}"><span class="nav-menu-icon">▣</span><span><b>Dossiers tuteurs</b><small>Diplômes et pièces privées</small></span></a><a href="{{ url_for('bulk_tools') }}"><span class="nav-menu-icon">☷</span><span><b>Actions groupées</b><small>Outils de gestion</small></span></a>{% endif %}
       </div></details>
       {% endif %}
-      {% if current_user.role=='owner' %}<a href="{{ url_for('owner_commerce') }}">Gestion commerciale</a><a href="{{ url_for('owner_bot_settings') }}">Bot Campus</a><a href="{{ url_for('owner_complaints') }}">Réclamations</a>
-      {% elif current_user.role in ['learner','teacher'] %}
+      {% if current_user.role in ['learner','teacher'] %}
         <a href="{{ url_for('complaints_page') }}">Réclamations</a>
         {% if current_user.role=='learner' %}<a href="{{ url_for('course_access') }}">Demander des cours</a>{% endif %}
-        {% if commercial_mode %}<a href="{{ url_for('wallet') }}">Portefeuille · {{ current_user.token_balance }}</a><a href="{{ url_for('marketplace') }}">Boutique</a><a href="{{ url_for('tutor_market_requests') }}">Marché du tutorat</a><a href="{{ url_for('tutor_subscriptions') }}">Programmes mensuels</a><a href="{{ url_for('tutor_sessions') }}">Sessions de tutorat</a>{% endif %}
+        {% if commercial_mode %}<a href="{{ url_for('wallet') }}">Portefeuille · {{ current_user.token_balance }}</a><a href="{{ url_for('marketplace') }}">Boutique</a>{% endif %}
         {% if current_user.role=='teacher' and commercial_mode %}<a href="{{ url_for('tutor_offers') }}">Mes tarifs</a>{% endif %}
       {% endif %}
-      <details class="nav-group nav-account"><summary><span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span><span class="account-label">Mon espace</span><span class="chevron">⌄</span></summary><div class="nav-menu nav-menu-right account-menu"><div class="nav-account-intro"><b>{{ current_user.display_name }}</b><small>{{ roles[current_user.role] }}</small></div><a href="{{ url_for('public_profile',user_id=current_user.id) }}"><span class="nav-menu-icon">◉</span><span><b>Voir mon profil</b><small>Informations personnelles</small></span></a><form class="nav-logout" method="post" action="{{ url_for('logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link-button" type="submit">↪ &nbsp; Se déconnecter</button></form></div></details>
+      <details class="nav-group nav-account"><summary>{% if profile_has_photo %}<img class="account-avatar account-avatar-photo" src="{{ url_for('profile_photo',user_id=current_user.id) }}" alt="">{% else %}<span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span>{% endif %}<span class="account-label">Mon espace</span><span class="chevron">⌄</span></summary><div class="nav-menu nav-menu-right account-menu"><div class="nav-account-intro"><b>{{ current_user.display_name }}</b><small>{{ roles[current_user.role] }}</small></div><a href="{{ url_for('public_profile',user_id=current_user.id) }}"><span class="nav-menu-icon">◉</span><span><b>Voir mon profil</b><small>Informations personnelles</small></span></a><form class="nav-logout" method="post" action="{{ url_for('logout') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="link-button" type="submit">↪ &nbsp; Se déconnecter</button></form></div></details>
       <a class="nav-notifications" href="{{ url_for('notifications_page') }}" aria-label="Notifications" title="Notifications">♧<span class="nav-count" id="notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
     {% else %}
       <a href="{{ url_for('index') }}#fonctionnalites">Découvrir</a>
@@ -138,7 +140,7 @@
 {% if current_user and current_user.status=='approved' %}
 <div class="app-shell">
   <aside class="app-sidebar" aria-label="Menu principal du campus">
-    <div class="sidebar-account"><span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span><span><b>{{ current_user.display_name }}</b><small>{{ roles[current_user.role] }}</small></span></div>
+    <div class="sidebar-account">{% if profile_has_photo %}<img class="account-avatar account-avatar-photo" src="{{ url_for('profile_photo',user_id=current_user.id) }}" alt="">{% else %}<span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span>{% endif %}<span><b>{{ current_user.display_name }}{% if current_user.is_verified %} <span class="owner-verified-badge" aria-label="Profil vérifié">✓</span>{% endif %}</b><small>{{ roles[current_user.role] }}</small></span></div>
     {% if current_user.role=='owner' %}
     <nav class="sidebar-nav owner-sidebar-nav">
       <span class="sidebar-section-label">CENTRE DE COMMANDEMENT</span>
@@ -160,7 +162,7 @@
       <a class="sidebar-link" href="{{ url_for('owner_commerce') }}#acces-cours"><span>＋</span><b>Demandes d’accès aux cours</b></a>
       <a class="sidebar-link" href="{{ url_for('admin_enrollments') }}"><span>🔑</span><b>Accès accordés</b></a>
       <a class="sidebar-link" href="{{ url_for('admin_tutor_profiles') }}"><span>♧</span><b>Profils tuteurs</b></a>
-      <a class="sidebar-link" href="{{ url_for('admin_group_requests') }}"><span>◎</span><b>Demandes de groupes</b></a>
+      <a class="sidebar-link" href="{{ url_for('admin_group_requests') }}"><span>◎</span><b>Demandes de groupes</b></a><a class="sidebar-link {% if request.endpoint=='owner_verified_users' %}active{% endif %}" href="{{ url_for('owner_verified_users') }}"><span>✓</span><b>Profils vérifiés</b></a>
       <span class="sidebar-section-label">CONFIANCE & MODÉRATION</span>
       <a class="sidebar-link {% if request.endpoint=='owner_media_review' %}active{% endif %}" href="{{ url_for('owner_media_review') }}"><span>▣</span><b>Certification des médias</b></a>
       <a class="sidebar-link {% if request.endpoint=='owner_content_moderation' %}active{% endif %}" href="{{ url_for('owner_content_moderation') }}"><span>▤</span><b>Modération des contenus</b></a>
@@ -608,7 +610,7 @@
 })();
 </script>
 {% endif %}
-<script src="{{ url_for('static', filename='virtual_coding_lab.js') }}?v=2.5.0.1" defer></script>
+<script src="{{ url_for('static', filename='virtual_coding_lab.js') }}?v=2.6.0" defer></script>
 {% block scripts %}{% endblock %}
 {% if current_user and current_user.status=='approved' and current_user.role=='owner' %}
 <script>

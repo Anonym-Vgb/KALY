@@ -1,13 +1,16 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.5.0.
-Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
-les fichiers utilisés à l'exécution.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.6.0.**
 
+## 2.6.0 — Navigation, profils et salles de réunion
 
-## 2.5.0 — Salle test et ordinateur virtuel
+La navigation est maintenant organisée par espaces (Salles & visio, Apprendre, Communauté, Compétitions, Tutorat, Ressources et compte). Les utilisateurs peuvent ajouter une photo de profil normalisée ; le propriétaire peut attribuer ou retirer un badge « Vérifié » avec journal d’audit. Les noms d’auteurs des conversations privées, du chat général et des groupes sont différenciés par une couleur stable et des avatars.
 
-La salle `/session-test` est disponible à tous les comptes approuvés. Elle permet de tester les appels, le partage d'écran et l'atelier intégré, sans créer de séance commerciale ni débiter de jetons. Le mini-ordinateur C/Python est également intégré aux salons privés, séances en direct et pages de leçon. Python utilise Pyodide dans le navigateur ; le C passe par un exécuteur Judge0 compatible. Les brouillons restent dans le navigateur. Consulte `FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md` pour la configuration, les limites du service public, la confidentialité, le déploiement et la recette.
+Les appels entrants et sortants ouvrent `/meeting/<id>`, un espace dédié avec aperçu local réduit et déplaçable, vue mosaïque/focus, panneau participants et commandes micro/caméra/partage/quitter. Le système WebRTC et ExpressTURN configuré dans les versions précédentes sont conservés. Le transport média reste pair-à-pair et limité à six personnes par appel ; cette livraison ne constitue pas une certification de qualité réseau ni une validation d’appel réel sur plusieurs appareils.
+
+Les photos sont validées côté serveur puis redimensionnées et enregistrées comme JPEG dans la base de données pour rester disponibles après redéploiement. Cette approche évite de dépendre d’un répertoire local éphémère de Render ; prévoir une migration vers un stockage objet si le volume de profils augmente fortement.
+
+Consulte `RAPPORT_KALYTRON_2.6.0.md` pour les détails d’implémentation, les migrations, les références UX, les limites connues et la procédure de déploiement/retour arrière.
 
 ## Démarrage local
 

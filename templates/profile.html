@@ -1,16 +1,47 @@
-{% extends 'base.html' %}{% block title %}Profil de {{ profile.display_name }}{% endblock %}{% block content %}
-<div class="page-heading"><div><span class="eyebrow">PROFIL DU CAMPUS</span><h1>{{ profile.display_name }}</h1><p class="muted">@{{ profile.username }} · Membre depuis {{ profile.created_at[:10] }}</p></div><span class="role-pill">{{ roles[profile.role] }}</span></div>
+{% extends 'base.html' %}
+{% block title %}Profil de {{ profile.display_name }}{% endblock %}
+{% block content %}
+<section class="profile-hero panel">
+  <div class="profile-avatar-wrap">
+    {% if profile.has_profile_photo %}<img class="profile-avatar-xl" src="{{ url_for('profile_photo',user_id=profile.id) }}" alt="Photo de profil de {{ profile.display_name }}" loading="lazy">
+    {% else %}<span class="profile-avatar-xl profile-avatar-fallback" aria-label="Avatar de {{ profile.display_name }}">{{ profile.display_name[:1]|upper }}</span>{% endif %}
+  </div>
+  <div class="profile-hero-copy">
+    <span class="eyebrow">PROFIL DU CAMPUS</span>
+    <h1>{{ profile.display_name }} {% if profile.is_verified %}<span class="owner-verified-badge" title="Profil vérifié par le propriétaire" aria-label="Profil vérifié">✓</span>{% endif %}</h1>
+    <p class="muted">@{{ profile.username }} · {{ roles[profile.role] }} · Membre depuis {{ profile.created_at[:10] }}</p>
+    {% if profile.is_verified %}<span class="profile-verified-label">Identité de profil vérifiée par le propriétaire</span>{% endif %}
+  </div>
+  {% if current_user.id==profile.id %}<span class="role-pill">Mon profil</span>{% endif %}
+</section>
+{% if current_user.id==profile.id %}
+<section class="panel profile-photo-panel">
+  <div><span class="eyebrow">PERSONNALISATION</span><h2>Ta photo de profil</h2><p class="muted">Choisis une image JPG, PNG ou WEBP. Elle sera redimensionnée et optimisée avant stockage.</p></div>
+  <form class="profile-photo-form" method="post" action="{{ url_for('update_profile_photo') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label class="profile-photo-picker">Choisir une photo <input id="profile-photo-input" type="file" name="profile_photo" accept="image/jpeg,image/png,image/webp,image/gif" required></label>
+    <button class="button primary" type="submit">Enregistrer la photo</button>
+  </form>
+  {% if profile.has_profile_photo %}<form method="post" action="{{ url_for('update_profile_photo') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><button class="button secondary small" type="submit">Retirer la photo</button></form>{% endif %}
+  <p class="fineprint">4 Mo maximum à l’envoi · image normalisée en JPEG · stockée dans la base de données pour résister aux redéploiements.</p>
+</section>
+{% endif %}
 {% if tutor_details %}
 <section class="panel public-tutor-profile">
-  <header class="public-tutor-profile-header"><div><span class="eyebrow">TUTEUR VÉRIFIÉ</span><h2>{{ tutor_details.headline or 'Présentation du tuteur' }}</h2></div><span class="tutor-verified-chip"><span aria-hidden="true">✓</span> Profil approuvé</span></header>
+  <header class="public-tutor-profile-header"><div><span class="eyebrow">ESPACE TUTEUR</span><h2>{{ tutor_details.headline or 'Présentation du tuteur' }}</h2></div><span class="tutor-verified-chip"><span aria-hidden="true">✓</span> Profil de tuteur approuvé</span></header>
   {% if tutor_details.subjects %}<div class="public-tutor-profile-field"><span class="tutor-field-label">MATIÈRES ET NIVEAUX</span><p>{{ tutor_details.subjects }}</p></div>{% endif %}
   {% if tutor_details.bio %}<div class="public-tutor-profile-field"><span class="tutor-field-label">PRÉSENTATION</span><div class="public-tutor-profile-copy">{{ tutor_details.bio }}</div></div>{% endif %}
   {% if tutor_details.qualifications %}<details class="tutor-review-qualifications"><summary>Voir les diplômes et qualifications déclarés</summary><div class="public-tutor-profile-copy">{{ tutor_details.qualifications }}</div></details>{% endif %}
 </section>
 {% endif %}
 <div class="stat-grid"><div class="stat-card"><span>Niveau</span><strong>{{ level }}</strong><small>{{ xp }} XP gagnés</small></div><div class="stat-card"><span>Rôle</span><strong>{{ roles[profile.role] }}</strong><small>Statut approuvé</small></div>{% if profile.role=='teacher' %}<div class="stat-card"><span>Évaluation des tuteurs</span><strong>★ {{ '%.1f'|format(rating.avg_rating or 0) }}/5</strong><small>{{ rating.rating_count }} avis</small></div>{% endif %}</div>
-<section class="panel"><h2>Badges</h2><div class="badge-grid">{% for badge in badges %}<article class="badge-card"><span class="badge-medal">🏅</span><strong>{{ badge.label }}</strong><p class="muted">{{ badge.description }}</p></article>{% else %}<p>Aucun badge pour le moment.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Badges et distinctions</h2><div class="badge-grid">{% for badge in badges %}<article class="badge-card"><span class="badge-medal">🏅</span><strong>{{ badge.label }}</strong><p class="muted">{{ badge.description }}</p></article>{% else %}<p>Aucun badge pour le moment.</p>{% endfor %}</div></section>
 <section class="panel"><h2>Domaines de prédilection</h2><p class="muted">Calculés à partir des XP gagnés dans les cours et évaluations par matière ; ils indiquent l’activité, pas une preuve absolue de maîtrise.</p><div class="resource-list">{% for item in interests %}<div><strong>{{ item.subject }}</strong><small>{{ item.score }} XP dans cette matière</small></div>{% else %}<p>Pas encore assez d’activité par matière pour afficher des domaines.</p>{% endfor %}</div></section>
 <section class="panel"><h2>Objets de la boutique</h2><div class="badge-grid">{% for item in shop_perks %}<article class="badge-card"><span class="badge-medal">🎁</span><strong>{{ item.label }}</strong><p class="muted">Obtenu le {{ item.purchased_at[:10] }}</p></article>{% else %}<p>Pas encore d’objet de boutique débloqué.</p>{% endfor %}</div></section>
 {% if current_user.id!=profile.id %}<p><a class="button secondary" href="{{ url_for('direct_chat',user_id=profile.id) }}">Envoyer un message</a></p>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(()=>{const input=document.getElementById('profile-photo-input');if(!input)return;input.addEventListener('change',()=>{const f=input.files?.[0];if(!f)return;if(f.size>4*1024*1024){window.vcToast?.('La photo doit peser au maximum 4 Mo.','error');input.value='';return;}if(!/^image\/(jpeg|png|webp|gif)$/i.test(f.type)){window.vcToast?.('Format accepté : JPG, PNG ou WEBP.','error');input.value='';}});})();
+</script>
 {% endblock %}
