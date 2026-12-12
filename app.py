@@ -166,9 +166,15 @@ SUPABASE_URL = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
 SUPABASE_ANON_KEY = (os.environ.get('SUPABASE_ANON_KEY', '').strip()
                      or os.environ.get('SUPABASE_PUBLISHABLE_KEY', '').strip())
 
-# Free Metered Open Relay TURN configuration. The API key stays server-side;
-# browsers receive only the ICE server credentials returned by Metered.
-# Free Open Relay allowance advertised by the provider: 20 GB/month.
+# TURN provider configuration. ExpressTURN's free dashboard credentials are
+# static long-term credentials (the Secret Key / temporary-credential flow is
+# Premium). Keep them in Render environment variables, never in source files.
+EXPRESSTURN_SERVER = os.environ.get('EXPRESSTURN_SERVER', 'free.expressturn.com:3478').strip()
+EXPRESSTURN_USERNAME = os.environ.get('EXPRESSTURN_USERNAME', '').strip()
+EXPRESSTURN_PASSWORD = os.environ.get('EXPRESSTURN_PASSWORD', '').strip()
+
+# Optional Metered provider remains available as a fallback option. Its API key
+# is server-only; the app issues the returned short-lived ICE credentials.
 METERED_APP_NAME = os.environ.get('METERED_APP_NAME', '').strip().lower()
 METERED_TURN_API_KEY = os.environ.get('METERED_TURN_API_KEY', '').strip()
 _TURN_ICE_CACHE = {}
@@ -10109,28 +10115,76 @@ def _metered_openrelay_ice_servers(user_id):
     return normalized
 
 
+def _expressturn_ice_servers():
+    """Build ExpressTURN ICE configuration from server-side long-term credentials.
+
+    These credentials must be considered public to authenticated app users because
+    WebRTC clients need them. Use only with trusted/approved campus accounts and
+    rotate them if exposed. The Premium shared-secret mode would allow short-lived
+    credentials, but is not available in the user's free-plan screenshot.
+    """
+    if not (EXPRESSTURN_USERNAME and EXPRESSTURN_PASSWORD):
+        return None
+    # Accept only host:port values; do not allow arbitrary URLs or query strings.
+    if not re.fullmatch(r'[A-Za-z0-9.-]{1,253}:\d{2,5}', EXPRESSTURN_SERVER):
+        raise RuntimeError('EXPRESSTURN_SERVER doit être au format hôte:port.')
+    host, port = EXPRESSTURN_SERVER.rsplit(':', 1)
+    if not host or not (1 <= int(port) <= 65535):
+        raise RuntimeError('Adresse ExpressTURN invalide.')
+    endpoint = f'{host}:{port}'
+    return _fallback_ice_servers() + [
+        {
+            'urls': [
+                f'turn:{endpoint}?transport=udp',
+                f'turn:{endpoint}?transport=tcp',
+            ],
+            'username': EXPRESSTURN_USERNAME,
+            'credential': EXPRESSTURN_PASSWORD,
+        }
+    ]
+
+
 @app.route('/api/live-calls/ice-servers', methods=['GET'])
 @login_required
 def live_call_ice_servers_api():
-    """Issue Open Relay ICE server data to an authenticated campus account."""
+    """Issue TURN ICE configuration only to an authenticated campus account."""
     response_data = {
         'ok': True,
-        'provider': 'metered-openrelay',
+        'provider': 'stun-fallback',
         'iceServers': _fallback_ice_servers(),
         'turn_configured': False,
     }
-    if METERED_APP_NAME and METERED_TURN_API_KEY:
+    if EXPRESSTURN_USERNAME or EXPRESSTURN_PASSWORD:
+        try:
+            servers = _expressturn_ice_servers()
+            if servers:
+                response_data.update({
+                    'provider': 'expressturn',
+                    'iceServers': servers,
+                    'turn_configured': True,
+                })
+            else:
+                response_data['turn_error'] = 'Configure EXPRESSTURN_USERNAME et EXPRESSTURN_PASSWORD dans Render.'
+        except (ValueError, TypeError, RuntimeError) as exc:
+            app.logger.warning('ExpressTURN configuration rejected (%s)', type(exc).__name__)
+            response_data['turn_error'] = 'La configuration ExpressTURN est incomplète ou invalide.'
+    elif METERED_APP_NAME and METERED_TURN_API_KEY:
         try:
             servers = _metered_openrelay_ice_servers(g.user['id'])
             if servers:
-                response_data.update({'iceServers': servers, 'turn_configured': True})
+                response_data.update({
+                    'provider': 'metered-openrelay',
+                    'iceServers': servers,
+                    'turn_configured': True,
+                })
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, RuntimeError) as exc:
             app.logger.warning('Metered Open Relay credential fetch failed (%s)', type(exc).__name__)
-            response_data['turn_error'] = 'Le relais TURN gratuit Metered est temporairement indisponible.'
+            response_data['turn_error'] = 'Le relais TURN Metered est temporairement indisponible.'
     else:
-        response_data['turn_error'] = 'Configure METERED_APP_NAME et METERED_TURN_API_KEY dans Render.'
+        response_data['turn_error'] = 'Configure ExpressTURN ou Metered dans les variables d’environnement de Render.'
     response = jsonify(response_data)
     response.headers['Cache-Control'] = 'no-store, private'
+    response.headers['Pragma'] = 'no-cache'
     return response
 
 

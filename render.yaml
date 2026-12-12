@@ -49,6 +49,12 @@ services:
         sync: false
       - key: VAGABOND_VAPID_EMAIL
         sync: false
+      - key: EXPRESSTURN_SERVER
+        value: free.expressturn.com:3478
+      - key: EXPRESSTURN_USERNAME
+        sync: false
+      - key: EXPRESSTURN_PASSWORD
+        sync: false
       - key: METERED_APP_NAME
         sync: false
       - key: METERED_TURN_API_KEY

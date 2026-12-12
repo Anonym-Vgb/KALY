@@ -1,3 +1,12 @@
+# 2.3.2 — Consolidation de la configuration ExpressTURN gratuite
+
+- Consolidation et tests du chemin ExpressTURN déjà présent dans la base 2.3.1 : les variables `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` pilotent l'authentification classique du forfait gratuit sur `free.expressturn.com:3478`.
+- Le backend construit les URL TURN UDP et TCP et conserve les serveurs STUN comme chemin direct de secours ; la Secret Key et les identifiants temporaires Premium ne sont pas requis.
+- Metered Open Relay reste une solution de repli facultative lorsque les identifiants ExpressTURN ne sont pas configurés.
+- Les identifiants ExpressTURN restent dans les variables d'environnement Render et sont servis via une route authentifiée avec `Cache-Control: no-store`. Ils sont nécessaires au navigateur et doivent donc être considérés comme visibles par les utilisateurs connectés autorisés.
+- Ajout de tests de contrat dédiés, d'un guide de configuration Render et d'un libellé réseau plus précis (« configuré » plutôt que « actif ») avant validation d'un candidat ICE relay.
+- Les appels réels doivent toujours être validés sur deux appareils et réseaux distincts ; `turn_configured: true` confirme la configuration, pas la réussite d'un candidat relay.
+
 # 2.3.1 — Correction de la signalisation WebRTC
 
 - Correction d’une boucle de notifications en production : les mises à jour fréquentes de `live_call_participants.last_seen_at` ne déclenchent plus d’événements globaux `calls`, tout en conservant les notifications des invitations, entrées, sorties et signaux WebRTC.

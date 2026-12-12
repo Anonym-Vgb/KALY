@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.1.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.2.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -74,7 +74,7 @@ Le minuteur d’inactivité est désormais planifié en tranches compatibles ave
 
 Les inscriptions Supabase créent une demande locale au statut `pending`. La connexion et l’accès au campus restent bloqués jusqu’à approbation par le propriétaire. Les routes serveur de validation et de refus sont réservées au rôle `owner`; les administrateurs ne peuvent pas valider les nouvelles inscriptions. Pour éviter le blocage du mailer intégré Supabase (limite d’envoi), la confirmation d’e-mail n’est pas exigée par défaut : dans Supabase, activer « Allow new users to sign up » et le fournisseur Email, mais désactiver « Confirm Email ». Dans Render, supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`. Le contrôle d’accès du campus demeure obligatoire même après création du compte Auth. Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`.
 
-Les appels WebRTC peuvent utiliser le relais Metered Open Relay si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles.
+Les appels WebRTC utilisent en priorité ExpressTURN (offre gratuite) lorsque `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` sont configurés dans Render. Le mode gratuit utilise l'authentification TURN classique par identifiant/mot de passe : **aucune Secret Key Premium n'est nécessaire**. Le serveur Flask transmet les paramètres ICE via une route authentifiée ; les identifiants doivent rester dans les variables Render, jamais dans GitHub ni dans le JavaScript. Metered Open Relay reste disponible en solution de repli si ExpressTURN n'est pas configuré. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles. Voir `CONFIGURATION_EXPRESSTURN_GRATUIT_2.3.2.md`.
 
 
 ## Inscriptions sur approbation — version 2.3.0 (conservé en 2.3.1)
@@ -89,9 +89,13 @@ La signalisation HTTP utilise un heartbeat de présence distinct des événement
 
 Après déploiement, tester un appel entre deux comptes et vérifier que le panneau passe à « Connexion audio/vidéo établie ». En cas d’erreur serveur, le panneau affiche désormais la référence à rechercher dans Render → Logs.
 
-## Relais TURN Metered Open Relay
+## Relais TURN ExpressTURN gratuit (2.3.2)
 
-Pour activer le relais, configurer dans Render → `kalytron-learning-origin` → Environment : `METERED_APP_NAME` (nom de l'application Metered, sans `.metered.live`) et `METERED_TURN_API_KEY` (clé API du credential TURN). La clé est une variable secrète. Après sauvegarde, redéployer le service. Une fois connecté à KALYTRON, appeler `/api/live-calls/ice-servers` : le JSON doit contenir `turn_configured: true` et au moins une URL `turn:`/`turns:` avec `username` et `credential`. En cas de `false`, vérifier le nom d'application et la clé API du credential dans Metered. Le site garde STUN en secours si Metered n'est pas configuré.
+Dans Render → service KALYTRON → Environment, renseigner `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` avec les identifiants affichés par le tableau de bord ExpressTURN. Garder `EXPRESSTURN_SERVER=free.expressturn.com:3478`. Le projet construit automatiquement les deux URL `turn:` (UDP et TCP) et conserve les serveurs STUN en secours. **La Secret Key ExpressTURN est réservée au mécanisme d'identifiants temporaires Premium ; elle n'est pas utilisée par cette intégration gratuite.** Ne jamais placer le nom d'utilisateur ou le mot de passe dans les fichiers du dépôt. Les identifiants TURN classiques doivent être considérés comme visibles par les utilisateurs connectés autorisés, puisque le navigateur doit les recevoir pour négocier ICE : régénérer les identifiants s'ils ont été publiés.
+
+Après avoir enregistré les variables, déclencher un redéploiement. Connecté à KALYTRON, ouvrir le panneau d'appel : il doit indiquer « Relais ExpressTURN configuré ». Pour diagnostiquer la connectivité réelle, vérifier ensuite qu'un candidat ICE de type `relay` est obtenu ; l'affichage « configuré » confirme la lecture des paramètres mais ne garantit pas que le réseau de l'utilisateur autorise le relais.
+
+Metered Open Relay demeure une solution de repli facultative : renseigner `METERED_APP_NAME` et `METERED_TURN_API_KEY` uniquement si ExpressTURN n'est pas utilisé. Les deux variables restent côté serveur.
 
 
 ## Refonte 2.3.0 — identité, admissions et catalogue (base de la 2.3.1)

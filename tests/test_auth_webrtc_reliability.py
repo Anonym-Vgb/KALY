@@ -38,7 +38,8 @@ def test_browser_never_receives_long_lived_turn_secret():
 def test_live_call_uses_turn_when_available_and_reports_missing_turn():
     assert "iceServers:getIceServers()" in SCRIPT
     assert "Relais TURN gratuit non configuré" in SCRIPT
-    assert "Relais TURN gratuit Metered Open Relay actif" in SCRIPT
+    assert "data.provider==='expressturn'?'ExpressTURN'" in SCRIPT
+    assert "Relais ${providerName} configuré" in SCRIPT
 
 
 def test_remote_audio_and_video_tracks_share_one_remote_stream():

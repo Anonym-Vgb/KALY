@@ -30,7 +30,7 @@ Le code existant utilise WebRTC en maillage pair-à-pair, avec un plafond applic
 
 **Ce qui est déjà présent :** microphone, caméra, audio/vidéo, invitations, signaux SDP/ICE, présentation d’écran, annotations collaboratives et récupération des paramètres ICE depuis le serveur.
 
-**À configurer pour une connectivité fiable :** `METERED_APP_NAME` et `METERED_TURN_API_KEY` dans les variables secrètes de Render. Le navigateur doit utiliser le site en HTTPS et l’utilisateur doit autoriser caméra/micro ; le partage d’écran doit être lancé depuis un navigateur compatible sur ordinateur. Supabase ne transporte pas les flux média.
+**À configurer pour une connectivité fiable :** `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` dans les variables secrètes de Render (offre gratuite, sans Secret Key Premium). Metered Open Relay reste facultatif en solution de repli. Le navigateur doit utiliser le site en HTTPS et l’utilisateur doit autoriser caméra/micro ; le partage d’écran doit être lancé depuis un navigateur compatible sur ordinateur. Supabase ne transporte pas les flux média.
 
 **Limite d’architecture :** le maillage P2P n’est pas un SFU et n’est pas adapté à de grandes salles. Une conférence de grande taille ou une qualité homogène sur des réseaux difficiles exige un SFU (par exemple LiveKit, mediasoup ou Jitsi) et un serveur TURN exploité/contrôlé. La fiabilité réelle doit être vérifiée entre plusieurs appareils, navigateurs et réseaux mobiles ; aucun succès « parfait » ne peut être déclaré sans ces essais.
 
