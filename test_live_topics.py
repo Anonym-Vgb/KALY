@@ -12,6 +12,16 @@ class LiveTopicClassificationTests(unittest.TestCase):
         self.assertEqual(_live_topic_for_statement("INSERT INTO live_call_sessions(id) VALUES (?)"), "calls")
         self.assertEqual(_live_topic_for_statement("UPDATE live_call_signals SET payload=? WHERE id=?"), "calls")
 
+    def test_call_participant_heartbeat_is_silent_but_state_changes_broadcast(self):
+        # Heartbeats are frequent; broadcasting them would make every browser
+        # poll again and create an event/signalling feedback loop.
+        self.assertIsNone(_live_topic_for_statement(
+            "UPDATE live_call_participants SET last_seen_at=? WHERE call_id=? AND user_id=?"
+        ))
+        self.assertEqual(_live_topic_for_statement(
+            "UPDATE live_call_participants SET status='left', left_at=? WHERE call_id=? AND user_id=?"
+        ), "calls")
+
     def test_commerce_and_tutoring_are_separated(self):
         self.assertEqual(_live_topic_for_statement("INSERT INTO tutor_payouts(user_id, amount) VALUES (?, ?)"), "commerce")
         self.assertEqual(_live_topic_for_statement("UPDATE tutor_sessions SET status=? WHERE id=?"), "tutoring")
@@ -22,7 +32,7 @@ class LiveTopicClassificationTests(unittest.TestCase):
         self.assertEqual(_live_topic_for_statement("INSERT INTO competition_entries(duel_id, user_id) VALUES (?, ?)"), "competitions")
 
     def test_high_frequency_settings_and_auth_are_suppressed(self):
-        self.assertIsNone(_live_topic_for_statement("UPDATE login_sessions SET last_activity_at=? WHERE user_id=?"))
+        self.assertIsNone(_live_topic_for_statement("UPDATE auth_sessions SET last_activity_at=? WHERE user_id=?"))
         self.assertIsNone(_live_topic_for_statement("UPDATE app_settings SET value=? WHERE key=?"))
 
     def test_unknown_mutations_emit_generic_site_topic(self):

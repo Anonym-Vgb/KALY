@@ -1,3 +1,10 @@
+# 2.3.1 — Correction de la signalisation WebRTC
+
+- Correction d’une boucle de notifications en production : les mises à jour fréquentes de `live_call_participants.last_seen_at` ne déclenchent plus d’événements globaux `calls`, tout en conservant les notifications des invitations, entrées, sorties et signaux WebRTC.
+- Limitation des battements de présence à une écriture toutes les 10 secondes, largement inférieure au délai de déconnexion des participants.
+- Regroupement des notifications de signalisation côté navigateur pour éviter les sondages concurrents lors d’une rafale de candidats ICE.
+- Les erreurs JSON du serveur exposent maintenant leur référence de diagnostic dans le panneau d’appel, afin de corréler le navigateur avec les journaux Render sans divulguer de détails internes.
+
 # 2.3.0 — Refonte KALYTRON Learning
 
 - Refonte de l’identité visuelle et de l’expérience responsive : palette prune/ivoire/vermillon/safran/sauge, nouvelle marque, transitions et notifications animées avec respect de `prefers-reduced-motion`.

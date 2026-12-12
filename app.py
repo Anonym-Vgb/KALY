@@ -10247,7 +10247,15 @@ def live_call_signals_api(call_id):
     if participant['status'] != 'joined':
         return jsonify({'ok': False, 'error': 'Rejoins l’appel avant d’accéder à sa signalisation.'}), 403
     stamp = now()
-    c.execute("UPDATE live_call_participants SET last_seen_at=? WHERE call_id=? AND user_id=? AND status='joined'", (stamp, call_id, g.user['id']))
+    # A signalling poll doubles as a lightweight heartbeat, but one write per
+    # second is unnecessary. Ten-second heartbeats are comfortably below the
+    # five-minute stale-participant threshold and reduce database/notification
+    # load substantially during active calls.
+    heartbeat_cutoff = (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat(timespec='seconds')
+    c.execute("""UPDATE live_call_participants SET last_seen_at=?
+                 WHERE call_id=? AND user_id=? AND status='joined'
+                   AND (last_seen_at='' OR last_seen_at<?)""",
+              (stamp, call_id, g.user['id'], heartbeat_cutoff))
     if request.method == 'POST':
         data = request.get_json(silent=True) or {}; kind = str(data.get('type','')).lower(); recipient_id = data.get('recipient_id')
         if kind not in ('offer','answer','candidate'):

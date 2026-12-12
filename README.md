@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.0.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.1.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -77,18 +77,24 @@ Les inscriptions Supabase créent une demande locale au statut `pending`. La con
 Les appels WebRTC peuvent utiliser le relais Metered Open Relay si `METERED_APP_NAME` et `METERED_TURN_API_KEY` sont configurés dans Render. Flask récupère les paramètres ICE côté serveur ; la clé API ne part jamais dans le navigateur. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles.
 
 
-## Inscriptions sur approbation — version 2.3.0
+## Inscriptions sur approbation — version 2.3.0 (conservé en 2.3.1)
 
 Les nouvelles demandes Étudiant/Tuteur sont créées dans Supabase Auth puis inscrites dans la base du campus avec `users.status='pending'`. Elles restent sans accès aux pages protégées, cours, messages et appels jusqu'à leur approbation par le propriétaire. L'utilisateur peut consulter l'état de sa demande depuis `/suivi-inscription` ou après une tentative de connexion avec les identifiants valides.
 
 Sans SMTP personnalisé, désactiver **Confirm Email** dans Supabase Authentication → Sign In / Providers → Email pour que la création de compte ne dépende pas d'un envoi d'e-mail. Garder **Allow new users to sign up** et le fournisseur Email activés. Le paramètre `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` doit être absent ou égal à `false`. La récupération de mot de passe continue d'utiliser les e-mails Auth Supabase et dépend donc des limites d'envoi configurées côté Supabase.
+
+## Correctif 2.3.1 — Signalisation WebRTC
+
+La signalisation HTTP utilise un heartbeat de présence distinct des événements temps réel. Les simples écritures `live_call_participants.last_seen_at` sont silencieuses dans le bus CampusLive et limitées à une toutes les 10 secondes ; les changements d’état et les paquets offre/réponse/candidat continuent d’émettre des événements. Cela évite une boucle de notifications qui pouvait relancer les sondages de signalisation des deux côtés à chaque heartbeat.
+
+Après déploiement, tester un appel entre deux comptes et vérifier que le panneau passe à « Connexion audio/vidéo établie ». En cas d’erreur serveur, le panneau affiche désormais la référence à rechercher dans Render → Logs.
 
 ## Relais TURN Metered Open Relay
 
 Pour activer le relais, configurer dans Render → `kalytron-learning-origin` → Environment : `METERED_APP_NAME` (nom de l'application Metered, sans `.metered.live`) et `METERED_TURN_API_KEY` (clé API du credential TURN). La clé est une variable secrète. Après sauvegarde, redéployer le service. Une fois connecté à KALYTRON, appeler `/api/live-calls/ice-servers` : le JSON doit contenir `turn_configured: true` et au moins une URL `turn:`/`turns:` avec `username` et `credential`. En cas de `false`, vérifier le nom d'application et la clé API du credential dans Metered. Le site garde STUN en secours si Metered n'est pas configuré.
 
 
-## Refonte 2.3.0 — identité, admissions et catalogue
+## Refonte 2.3.0 — identité, admissions et catalogue (base de la 2.3.1)
 
 La page publique et les surfaces principales utilisent désormais une identité « atelier académique » (ivoire, prune, vermillon, safran et sauge), des transitions discrètes et des animations de notifications adaptées aux préférences de mouvement. La page d’accueil met en avant les appels, les compétitions et les revenus des tuteurs.
 

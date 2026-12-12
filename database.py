@@ -37,6 +37,19 @@ def _live_topic_for_statement(statement: str):
     if table in {"login_sessions", "auth_sessions", "owner_pin_attempts", "registration_status_checks",
                  "app_settings", "push_subscriptions", "notification_preferences"}:
         return None
+    # WebRTC polling updates last_seen_at every few seconds. Broadcasting that
+    # heartbeat as a global "calls" event makes every connected browser poll
+    # again, which writes another heartbeat and creates a notification feedback
+    # loop. Presence heartbeats are intentionally silent; state transitions and
+    # actual signalling packets still publish normally.
+    if table == "live_call_participants":
+        heartbeat = re.match(
+            r"(?is)^UPDATE\s+live_call_participants\s+SET\s+(.*?)\s+WHERE\b", text
+        )
+        if heartbeat:
+            assignments = [part.strip() for part in heartbeat.group(1).split(",")]
+            if len(assignments) == 1 and re.match(r"(?is)^last_seen_at\s*=", assignments[0]):
+                return None
     if table.startswith("live_call"):
         return "calls"
     if table in {"direct_messages", "community_messages", "tutor_workspace_messages",

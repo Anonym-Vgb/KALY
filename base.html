@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10233f">
+  <meta name="theme-color" content="#2b1731">
   <meta name="color-scheme" content="light dark">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
-  <meta name="description" content="KALYTRON Learning, la plateforme pour apprendre, pratiquer et progresser ensemble.">
+  <meta name="description" content="KALYTRON Learning : visioconférence, compétitions académiques et tutorat rémunéré.">
   <style>
     .campus-live-indicator{display:inline-flex;align-items:center;gap:.42rem;white-space:nowrap;border:1px solid var(--line,#dce4ef);border-radius:999px;padding:.36rem .62rem;font-size:.72rem;font-weight:750;color:var(--muted,#667085);background:var(--surface,#fff)}
     .campus-live-indicator .live-dot{width:.48rem;height:.48rem;border-radius:50%;background:#d97706;box-shadow:0 0 0 3px #d977061a}
@@ -20,9 +20,9 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=1.6.1-ui-dark-contrast-fix1">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=1.6.1-ui-dark-contrast-fix1">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.3.0-studio-redesign">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.3.0-studio-redesign">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=2.3.0-studio-redesign">{% endif %}
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -41,45 +41,13 @@
     .toast-announcement{border-left:4px solid #7c3aed}.toast-bot{border-left:4px solid #00c2a8}.toast-owner{border-left:4px solid #f59e0b}.toast-user{border-left:4px solid #3789e8}.toast-session{border-left:4px solid #dc7b28}
     @media(prefers-reduced-motion:reduce){.drag-sort-list li,.announcement-popup,.toast-item{animation:none!important;transition:none!important}}
   </style>
-  {% if current_user and current_user.status=='approved' %}
-  <style>html.cn-tab-check body{visibility:hidden!important}</style>
-  <script>
-  document.documentElement.classList.add('cn-tab-check');
-  (async function(){
-    const expected={{ session.get('auth_tab_session','')|tojson }};
-    const loginBase={{ url_for('login',tab_required='1')|tojson }};
-    const login=loginBase+'&next='+encodeURIComponent(window.location.pathname+window.location.search+window.location.hash);
-    try{
-      if(!expected || sessionStorage.getItem('cn-tab-session')!==expected){window.location.replace(login);return;}
-      // sessionStorage may be cloned when a browser duplicates a tab. Use a per-document
-      // challenge to detect another live tab holding the same login marker.
-      if('BroadcastChannel' in window){
-        const channel=new BroadcastChannel('campus-numerique-auth-tab');
-        const instance=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+String(Math.random());
-        let occupied=false;
-        channel.onmessage=function(event){
-          const message=event.data||{};
-          if(message.type==='probe'&&message.token===expected&&message.instance!==instance){
-            channel.postMessage({type:'occupied',token:expected,instance:instance,target:message.instance});
-          }else if(message.type==='occupied'&&message.token===expected&&message.target===instance){occupied=true;}
-        };
-        window.__cnAuthTabChannel=channel;
-        channel.postMessage({type:'probe',token:expected,instance:instance});
-        await new Promise(resolve=>setTimeout(resolve,180));
-        if(occupied){channel.close();delete window.__cnAuthTabChannel;window.location.replace(login);return;}
-      }
-      document.documentElement.classList.remove('cn-tab-check');
-    }catch(_){window.location.replace(login);}
-  })();
-  </script>
-  {% endif %}
 </head>
 <body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %} owner-hacker-theme{% endif %}">
 <a class="skip-link" href="#main-content">Aller au contenu principal</a>
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}" aria-label="KALYTRON Learning, accueil">
     <img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="48" height="48">
-    <span class="brand-wordmark">KALYTRON <b>Learning</b><small>APPRENDRE · MAÎTRISER · ÉVOLUER</small></span>
+    <span class="brand-wordmark">KALYTRON <b>Learning</b><small>APPRENDRE · SE MESURER · TRANSMETTRE</small></span>
   </a>
   <div class="header-tools">
     {% if current_user and current_user.status=='approved' %}
@@ -87,6 +55,7 @@
     <button type="button" class="header-back-button" data-global-back title="Revenir à la page précédente" aria-label="Retour à la page précédente">← <span>Retour</span></button>
     <span class="campus-live-indicator is-reconnecting" id="campus-live-status" role="status" aria-live="polite" title="Mises à jour du campus en direct"><i class="live-dot"></i><span class="live-label">Connexion live…</span></span>
     <a class="header-guide-link" href="{{ url_for('onboarding_guide') }}" title="Consulter le guide de démarrage">Guide</a>
+    <a class="header-guide-link" href="{{ url_for('account_security') }}" title="Gérer le mot de passe et la sécurité du compte">Sécurité</a>
     <a class="header-notifications" href="{{ url_for('notifications_page') }}" aria-label="Notifications" title="Notifications">♧<span class="nav-count" id="header-notification-count" {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications else '' }}</span></a>
     <form class="header-logout-form" method="post" action="{{ url_for('logout') }}" aria-label="Déconnexion du compte de gestion">
       <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
@@ -301,53 +270,40 @@
 </aside>
 {% endif %}
 <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="false"></div>
-<footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre. Créer. Évoluer.</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>La plateforme pour apprendre, créer et progresser.</span></div></footer>
+<footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre · Se mesurer · Transmettre</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>Visioconférence, compétitions et tutorat sur un même campus.</span></div></footer>
 <script>
 (function(){
  const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');
  {% if current_user and current_user.status=='approved' %}
- const activeTabToken={{ session.get('auth_tab_session','')|tojson }};
- const tabLoginUrl={{ url_for('login',tab_required='1')|tojson }};
+ const loginUrl={{ url_for('login')|tojson }};
+ const loginPath=new URL(loginUrl,window.location.origin).pathname;
+ const requireLogin=()=>{
+   if(window.__campusReauthRedirecting || window.location.pathname===loginPath)return;
+   window.__campusReauthRedirecting=true;
+   window.location.replace(loginUrl);
+ };
+ window.CampusRequireLogin=requireLogin;
  const baseFetch=window.fetch.bind(window);
  window.__campusMutationPendingCount=0;window.__campusLastMutationAt=0;
  window.fetch=function(input,init){
    const opts=Object.assign({},init||{});
    let target='',method=String(opts.method||(input instanceof Request?input.method:'GET')).toUpperCase();try{target=new URL(input instanceof Request?input.url:input,window.location.href).origin;}catch(_){}
    const mutating=target===window.location.origin&&['POST','PUT','PATCH','DELETE'].includes(method);
-   if(target===window.location.origin){const headers=new Headers(opts.headers||(input instanceof Request?input.headers:undefined));headers.set('X-Tab-Session',activeTabToken);opts.headers=headers;}
    if(mutating){window.__campusMutationPendingCount++;window.__campusLastMutationAt=Date.now();}
    return baseFetch(input,opts).then(response=>{
-     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)window.location.replace(tabLoginUrl);}).catch(()=>{});}
+     if(response.status===401){response.clone().json().then(data=>{if(data&&data.reauthenticate)requireLogin();}).catch(()=>{});}
+     else if(response.redirected){
+       try{if(new URL(response.url,window.location.origin).pathname===loginPath)requireLogin();}catch(_){}
+     }
      return response;
    }).finally(()=>{if(mutating){window.__campusMutationPendingCount=Math.max(0,window.__campusMutationPendingCount-1);window.__campusLastMutationAt=Date.now();}});
  };
- function attachTabToken(anchor){
-   if(!anchor||!anchor.href||anchor.getAttribute('href')?.startsWith('#')||!activeTabToken)return;
-   if(anchor.hasAttribute('download')||(anchor.target&&anchor.target.toLowerCase()!=='_self'))return;
-   if((anchor.rel||'').split(/\s+/).includes('external'))return;
-   try{const u=new URL(anchor.href,window.location.href);if(u.origin!==window.location.origin||u.pathname.startsWith('/static/'))return;u.searchParams.set('tab_session',activeTabToken);anchor.href=u.pathname+u.search+u.hash;}catch(_){}
- }
- // Bind only ordinary same-tab clicks. Do not attach the current tab marker to
- // Ctrl/Cmd-click, middle-click, context-menu links, downloads or target=_blank.
- // A newly opened tab must authenticate independently instead of inheriting the marker.
- document.addEventListener('click',event=>{
-   if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
-   const anchor=event.target.closest&&event.target.closest('a[href]');
-   if(anchor)attachTabToken(anchor);
- },true);
- document.addEventListener('submit',event=>{
-   const form=event.target;if(!(form instanceof HTMLFormElement)||!activeTabToken)return;
-   if(form.target&&form.target.toLowerCase()!=='_self')return;
-   try{const action=new URL(form.action||window.location.href,window.location.href);if(action.origin!==window.location.origin)return;}catch(_){return;}
-   const isGet=String(form.method||'get').toLowerCase()==='get';const name=isGet?'tab_session':'_tab_session';
-   let field=form.querySelector('input[name="'+name+'"]');if(!field){field=document.createElement('input');field.type='hidden';field.name=name;form.append(field);}field.value=activeTabToken;
- },true);
  navigator.serviceWorker?.addEventListener('message',event=>{
    const message=event.data;if(!message||message.type!=='campus-navigate'||typeof message.url!=='string')return;
-   try{const u=new URL(message.url,window.location.origin);if(u.origin!==window.location.origin)return;u.searchParams.set('tab_session',activeTabToken);window.location.assign(u.pathname+u.search+u.hash);}catch(_){}
+   try{const u=new URL(message.url,window.location.origin);if(u.origin!==window.location.origin)return;window.location.assign(u.pathname+u.search+u.hash);}catch(_){}
  });
  // Shared server-push stream. Events contain only a category, never message/media content.
- const liveUrl={{ url_for('live_events_stream', tab_session=session.get('auth_tab_session',''))|tojson }};
+ const liveUrl={{ url_for('live_events_stream')|tojson }};
  const liveStatus=document.getElementById('campus-live-status');
  const liveListeners=new Set();
  const updateLiveStatus=(state,label)=>{if(!liveStatus)return;liveStatus.classList.toggle('is-live',state==='live');liveStatus.classList.toggle('is-reconnecting',state!=='live');liveStatus.querySelector('.live-label')?.replaceChildren(document.createTextNode(label));liveStatus.title=state==='live'?'Mises à jour instantanées actives':'La connexion live se reconnecte automatiquement';};
@@ -357,7 +313,7 @@
    liveSource.addEventListener('open',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('ready',()=>updateLiveStatus('live','Live'));
    liveSource.addEventListener('change',event=>{let data={topic:'site'};try{data=JSON.parse(event.data)||data;}catch(_){};window.dispatchEvent(new CustomEvent('campus:live-change',{detail:data}));for(const item of Array.from(liveListeners)){try{if(item.topics==='*'||item.topics.includes(data.topic))item.callback(data);}catch(e){console.warn('Campus live subscriber error',e);}}});
-   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session…');window.location.replace(tabLoginUrl);});
+   liveSource.addEventListener('auth-expired',()=>{liveSource?.close();updateLiveStatus('reconnecting','Session à renouveler');requireLogin();});
    liveSource.addEventListener('error',()=>updateLiveStatus('reconnecting','Reconnexion…'));
  }catch(error){updateLiveStatus('reconnecting','Polling secours');}
  window.CampusLive={
@@ -469,7 +425,7 @@
  let navStack=[],navCursor=-1;
  try{
   const saved=JSON.parse(sessionStorage.getItem(navigationStorageKey)||'{}');
-  navStack=Array.isArray(saved.stack)?saved.stack.filter(x=>typeof x==='string'&&x.startsWith('/')&&!x.startsWith('//')):[];
+  navStack=Array.isArray(saved.stack)?saved.stack.filter(x=>typeof x==='string'&&x.startsWith('/')&&!x.startsWith('//')&&x.length<=1800&&!x.includes('/login?next=')):[];
   navCursor=Number.isInteger(saved.cursor)?saved.cursor:navStack.length-1;
   navCursor=Math.max(-1,Math.min(navCursor,navStack.length-1));
   const current=currentAppUrl();
@@ -502,8 +458,9 @@
   try{
    const u=new URL(target,window.location.origin);
    if(u.origin!==window.location.origin||!u.pathname.startsWith('/')||u.pathname.startsWith('//'))throw new Error('unsafe target');
-   if(typeof activeTabToken==='string'&&activeTabToken&&!u.searchParams.has('tab_session'))u.searchParams.set('tab_session',activeTabToken);
+   u.searchParams.delete('tab_session');
    const targetPath=u.pathname+u.search+u.hash;
+   if(targetPath.length>1800)throw new Error('oversized navigation target');
    try{
     const ref=document.referrer?new URL(document.referrer):null;
     if(ref&&ref.origin===window.location.origin&&(ref.pathname+ref.search+ref.hash)===targetPath&&history.length>1){history.back();return;}
@@ -579,10 +536,11 @@
    const stage=newsRoot.querySelector('#news-carousel-stage'),position=newsRoot.querySelector('#news-carousel-position');
    const endpoint=newsRoot.dataset.newsEndpoint;let newsItems=[],newsIndex=0,newsTimer=null;
    const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;};
-   function drawNews(){if(!stage||!position)return;stage.replaceChildren();if(!newsItems.length){const empty=make('div','news-empty');empty.append(make('span','news-empty-icon','🌍'),make('div','', 'Les actualités ne sont pas disponibles pour le moment.'),make('small','', 'Vérifie ta connexion ou consulte les sources des éditeurs.'));stage.append(empty);position.textContent='Flux indisponible';return;}
+   function drawNewsTicker(){const track=newsRoot.querySelector('#news-bf-ticker-track');if(!track)return;track.replaceChildren();if(!newsItems.length){track.append(make('span','','Les informations du Burkina Faso seront affichées dès que les flux répondront.'));return;}const entries=newsItems.slice(0,12);for(let repeat=0;repeat<2;repeat++){for(const item of entries){const link=make('a','news-bf-ticker-item',item.title||'Actualité');link.href=item.link;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';if(repeat===1){link.setAttribute('aria-hidden','true');link.tabIndex=-1;}const source=make('span','news-bf-ticker-source',item.source||'Média burkinabè');link.append(source);track.append(link);}}}
+   function drawNews(){if(!stage||!position)return;stage.replaceChildren();drawNewsTicker();if(!newsItems.length){const empty=make('div','news-empty');empty.append(make('span','news-empty-icon','🇧🇫'),make('div','', 'Les actualités du Burkina Faso ne sont pas disponibles pour le moment.'),make('small','', 'Les flux seront réessayés automatiquement.'));stage.append(empty);position.textContent='Flux indisponible';return;}
      newsIndex=(newsIndex+newsItems.length)%newsItems.length;const item=newsItems[newsIndex],feature=make('article','news-feature');const visual=make('div','news-feature-visual');
      if(item.image){try{const u=new URL(item.image);if(u.protocol==='https:'){const im=make('img','news-feature-image');im.src=u.href;im.alt='Illustration de l’actualité';im.loading='lazy';im.referrerPolicy='no-referrer';im.onerror=()=>{im.remove();visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'));};visual.append(im);}else throw new Error('URL non sécurisée');}catch(_){visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'));}}
-     else{visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'),make('span','news-visual-caption','LE MONDE EN MOUVEMENT'));}
+     else{visual.classList.add('news-visual-placeholder');visual.append(make('span','news-visual-globe','🌍'),make('span','news-visual-caption','KALYTRON INFO BF'));}
      const copy=make('div','news-feature-copy');copy.append(make('span','news-source-pill',item.source||'Source'),make('h3','',item.title||'Actualité'));if(item.description)copy.append(make('p','',item.description));const meta=make('div','news-feature-meta',item.published||'Flux RSS public');const link=make('a','button primary','Lire l’article ↗');link.href=item.link;link.target='_blank';link.rel='noopener noreferrer';link.referrerPolicy='no-referrer';copy.append(meta,link);feature.append(visual,copy);stage.append(feature);position.textContent=`${newsIndex+1} / ${newsItems.length}`;
    }
    async function loadNews(){try{const r=await fetch(endpoint,{headers:{'Accept':'application/json'},cache:'no-store'});if(!r.ok)throw new Error('flux indisponible');const data=await r.json();newsItems=Array.isArray(data.items)?data.items.filter(x=>x&&typeof x.title==='string'&&typeof x.link==='string'&&x.link.startsWith('https://')):[];newsIndex=0;drawNews();}catch(_){newsItems=[];drawNews();}}
@@ -598,11 +556,27 @@
   const loginUrl={{ url_for('login', expired='1')|tojson }};
   const activityUrl={{ url_for('session_activity_ping')|tojson }};
   const csrf={{ csrf_token()|tojson }};
-  let timer=null, lastSent=0, sending=false;
+  let timer=null, lastSent=0, sending=false, inactivityDeadline=0;
+  // Browser timers are signed 32-bit values. A 30-day timeout exceeds the
+  // ~24.8-day browser limit and can fire immediately, causing a login loop.
+  // Re-check the absolute deadline in safe chunks; this also handles sleeping tabs.
+  const MAX_SAFE_TIMEOUT_MS=2000000000;
+  function requireLogin(){
+    if(window.CampusRequireLogin){window.CampusRequireLogin();return;}
+    if(window.__campusReauthRedirecting || window.location.pathname===new URL(loginUrl,window.location.origin).pathname)return;
+    window.__campusReauthRedirecting=true;
+    window.location.replace(loginUrl);
+  }
   function setRemaining(seconds){
     const milliseconds=Math.max(0, Number(seconds||0)*1000);
+    inactivityDeadline=Date.now()+milliseconds;
     if(timer)clearTimeout(timer);
-    timer=setTimeout(()=>window.location.replace(loginUrl),milliseconds);
+    function checkDeadline(){
+      const left=Math.max(0,inactivityDeadline-Date.now());
+      if(left<=0){requireLogin();return;}
+      timer=setTimeout(checkDeadline,Math.min(left,MAX_SAFE_TIMEOUT_MS));
+    }
+    checkDeadline();
   }
   window.vcResetSessionLogoutTimer=setRemaining;
   setRemaining({{ session_remaining_seconds|int }});
@@ -614,7 +588,7 @@
     sending=true;lastSent=now;
     try{
       const r=await fetch(activityUrl,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrf},body:JSON.stringify({_csrf:csrf}),cache:'no-store',keepalive:true});
-      if(r.status===401){window.location.replace(loginUrl);return;}
+      if(r.status===401){requireLogin();return;}
       if(r.ok){const data=await r.json();setRemaining(Number.isFinite(Number(data.remaining_seconds))?Number(data.remaining_seconds):{{ session_ttl_seconds|int }});}
     }catch(_){/* The server still enforces expiry on the next protected request. */}
     finally{sending=false;}

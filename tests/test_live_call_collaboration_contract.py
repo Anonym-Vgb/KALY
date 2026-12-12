@@ -37,3 +37,11 @@ def test_each_user_can_have_multiple_device_sessions():
     assert "SESSION_TTL_DAYS * 24 * 60 * 60" in APP
     assert "Le compte propriétaire est déjà actif dans un autre onglet" not in APP
     assert "Multiple tabs and multiple devices are permitted." in APP
+
+
+def test_signalling_heartbeats_are_throttled_and_server_error_reference_is_visible():
+    route = APP[APP.index("def live_call_signals_api(call_id):"):APP.index("@app.route('/api/live-calls/<int:call_id>/annotations'")]
+    assert "timedelta(seconds=10)" in route
+    assert "last_seen_at<?" in route
+    assert "error.reference=d.reference||null" in SCRIPT
+    assert "Référence serveur" in SCRIPT
