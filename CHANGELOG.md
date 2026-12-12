@@ -1,3 +1,23 @@
+## 2.4.0 — 12 décembre 2026
+
+### Correctif prioritaire des appels WebRTC
+- Rétablissement du filtre `recipient_id` manquant dans la lecture des signaux ICE/SDP. La requête SQL reçoit désormais ses trois paramètres dans le bon ordre : `call_id`, destinataire courant, `after_id`.
+- Ajout d'un test de régression autonome qui reproduit l'échange entre deux utilisateurs et vérifie qu'un destinataire ne reçoit que ses propres signaux.
+- Les alertes de signalisation sont regroupées par type d'erreur afin d'éviter une notification à chaque nouvelle référence serveur lors d'une panne persistante.
+- Conservation de la signalisation REST, des offres/réponses SDP, des candidats ICE, des annotations et du partage d'écran.
+- ExpressTURN gratuit continue d'être configuré avec `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` côté Render ; aucune Secret Key Premium n'est demandée.
+
+### Interface propriétaire
+- Remplacement du thème sombre/néon « hacker » du système commercial par un thème éditorial commun (ivoire, prune, vermillon, sauge et safran).
+- Réduction du hero du centre de commandement et suppression des dégradés/glows décoratifs.
+- Radar propriétaire replié par défaut pour ne plus masquer les cartes ou les actions.
+- Harmonisation des cartes, tableaux, formulaires et boutons du système commercial.
+
+### Données et déploiement
+- Aucun schéma de base de données n'est modifié par cette version.
+- Aucun secret ni identifiant TURN n'est ajouté aux fichiers du dépôt.
+- Déploiement/rollback possibles en remplaçant uniquement le code ; conserver la base PostgreSQL et les variables Render existantes.
+
 # 2.3.2 — Consolidation de la configuration ExpressTURN gratuite
 
 - Consolidation et tests du chemin ExpressTURN déjà présent dans la base 2.3.1 : les variables `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` pilotent l'authentification classique du forfait gratuit sur `free.expressturn.com:3478`.

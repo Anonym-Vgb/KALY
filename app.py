@@ -10331,7 +10331,7 @@ def live_call_signals_api(call_id):
     except ValueError: after_id = 0
     rows = c.execute('''SELECT id,sender_id,recipient_id,signal_type,payload_json,created_at FROM live_call_signals
                         WHERE call_id=? AND recipient_id=? AND id>? ORDER BY id LIMIT 120''',
-                     (call_id, after_id)).fetchall()
+                     (call_id, g.user['id'], after_id)).fetchall()
     signals = []
     for row in rows:
         try: payload = json.loads(row['payload_json'])

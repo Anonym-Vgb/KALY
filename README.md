@@ -1,6 +1,6 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.3.2.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.4.0.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
 
@@ -74,7 +74,7 @@ Le minuteur d’inactivité est désormais planifié en tranches compatibles ave
 
 Les inscriptions Supabase créent une demande locale au statut `pending`. La connexion et l’accès au campus restent bloqués jusqu’à approbation par le propriétaire. Les routes serveur de validation et de refus sont réservées au rôle `owner`; les administrateurs ne peuvent pas valider les nouvelles inscriptions. Pour éviter le blocage du mailer intégré Supabase (limite d’envoi), la confirmation d’e-mail n’est pas exigée par défaut : dans Supabase, activer « Allow new users to sign up » et le fournisseur Email, mais désactiver « Confirm Email ». Dans Render, supprimer `SUPABASE_REQUIRE_EMAIL_CONFIRMATION` ou la régler sur `false`. Le contrôle d’accès du campus demeure obligatoire même après création du compte Auth. Le serveur accepte `SUPABASE_ANON_KEY` ou `SUPABASE_PUBLISHABLE_KEY`.
 
-Les appels WebRTC utilisent en priorité ExpressTURN (offre gratuite) lorsque `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` sont configurés dans Render. Le mode gratuit utilise l'authentification TURN classique par identifiant/mot de passe : **aucune Secret Key Premium n'est nécessaire**. Le serveur Flask transmet les paramètres ICE via une route authentifiée ; les identifiants doivent rester dans les variables Render, jamais dans GitHub ni dans le JavaScript. Metered Open Relay reste disponible en solution de repli si ExpressTURN n'est pas configuré. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles. Voir `CONFIGURATION_EXPRESSTURN_GRATUIT_2.3.2.md`.
+Les appels WebRTC utilisent en priorité ExpressTURN (offre gratuite) lorsque `EXPRESSTURN_USERNAME` et `EXPRESSTURN_PASSWORD` sont configurés dans Render. Le mode gratuit utilise l'authentification TURN classique par identifiant/mot de passe : **aucune Secret Key Premium n'est nécessaire**. Le serveur Flask transmet les paramètres ICE via une route authentifiée ; les identifiants doivent rester dans les variables Render, jamais dans GitHub ni dans le JavaScript. Metered Open Relay reste disponible en solution de repli si ExpressTURN n'est pas configuré. Sans TURN, le site conserve le mode STUN direct, qui peut échouer sur certains réseaux mobiles ou NAT restrictifs. Le transport média actuel est un maillage pair-à-pair limité à six personnes, pas un SFU : prévoir un SFU pour des salles plus grandes ou une meilleure tenue sur les réseaux difficiles. Voir `CONFIGURATION_EXPRESSTURN_GRATUIT_2.3.2.md` pour ExpressTURN et `RAPPORT_CORRECTIF_2.4.0.md` pour le correctif des appels.
 
 
 ## Inscriptions sur approbation — version 2.3.0 (conservé en 2.3.1)
@@ -107,3 +107,12 @@ Les inscriptions publiques Étudiant/Tuteur ne demandent aucune confirmation e-m
 Le catalogue public de départ comporte trois cours : Algorithmique et programmation C, Mathématiques fondamentales — L1, et Physique — Mécanique du point. Lors de la première initialisation 2.3, les anciens cours et contenus associés sont archivés et masqués ; ils ne sont pas supprimés physiquement afin de préserver les inscriptions et l’historique des notes/ventes.
 
 Voir `REFONTE_KALYTRON_2.3.md` pour les limites WebRTC, les secrets TURN requis et la liste de validation post-déploiement.
+
+
+## Correctif 2.4.0 — Appels et interfaces propriétaire
+
+La version 2.4.0 corrige une erreur SQL dans la lecture des signaux WebRTC : le filtre `recipient_id` n'était plus associé à son paramètre. Cette erreur provoquait des HTTP 500 lors du polling et empêchait l'échange des offres/réponses SDP et des candidats ICE. La requête reprend le triplet de paramètres de l'ancienne application. Un test SQLite autonome vérifie le filtre de destinataire.
+
+Le centre de commandement et le système commercial utilisent maintenant une seule feuille `static/owner_suite.css` : ivoire, prune, vermillon, sauge et safran, avec des cartes et formulaires sobres. Le thème « hacker » n'est plus chargé sur ces pages et le radar propriétaire est replié au premier affichage.
+
+Aucune migration de base de données n'est nécessaire. Conserver les variables Render et la base PostgreSQL. Le diagnostic complet, les fichiers modifiés et la procédure de recette sont dans `RAPPORT_CORRECTIF_2.4.0.md`.

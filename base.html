@@ -20,9 +20,9 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.3.0-studio-redesign">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.3.0-studio-redesign">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_hacker.css') }}?v=2.3.0-studio-redesign">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.4.0-editorial">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.4.0-editorial">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.4.0-editorial">{% endif %}
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -42,7 +42,7 @@
     @media(prefers-reduced-motion:reduce){.drag-sort-list li,.announcement-popup,.toast-item{animation:none!important;transition:none!important}}
   </style>
 </head>
-<body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_commerce','owner_commerce_tracking'] %} owner-hacker-theme{% endif %}">
+<body class="{% if current_user and current_user.status=='approved' %}authenticated-layout{% endif %}{% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %} owner-suite-theme{% endif %}">
 <a class="skip-link" href="#main-content">Aller au contenu principal</a>
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}" aria-label="KALYTRON Learning, accueil">
@@ -251,14 +251,14 @@
 </div>
 {% endif %}
 {% if current_user and current_user.status=='approved' and current_user.role=='owner' %}
-<aside class="owner-surveillance" id="owner-surveillance" aria-label="Radar opérationnel du campus">
+<aside class="owner-surveillance is-collapsed" id="owner-surveillance" aria-label="Radar opérationnel du campus">
   <div class="owner-surveillance-head">
     <span class="owner-surveillance-signal"><i></i></span>
-    <button type="button" class="owner-surveillance-title" id="owner-surveillance-toggle" aria-expanded="true" aria-controls="owner-surveillance-body"><b>RADAR CAMPUS</b><small id="owner-surveillance-status">Initialisation du flux…</small></button>
+    <button type="button" class="owner-surveillance-title" id="owner-surveillance-toggle" aria-expanded="false" aria-controls="owner-surveillance-body"><b>RADAR CAMPUS</b><small id="owner-surveillance-status">Initialisation du flux…</small></button>
     <span class="owner-surveillance-head-live">LIVE</span>
-    <button type="button" class="owner-surveillance-collapse" id="owner-surveillance-collapse" aria-label="Réduire le radar" title="Réduire">−</button>
+    <button type="button" class="owner-surveillance-collapse" id="owner-surveillance-collapse" aria-label="Développer le radar" title="Développer">+</button>
   </div>
-  <div class="owner-surveillance-body" id="owner-surveillance-body">
+  <div class="owner-surveillance-body" id="owner-surveillance-body" hidden>
     <div class="owner-surveillance-stats"><div><small>EN LIGNE</small><b id="owner-surveillance-online">—</b></div><div><small>ACTIONS</small><b id="owner-surveillance-actions">—</b></div><div><small>APPELS</small><b id="owner-surveillance-calls">—</b></div></div>
     <div class="owner-radar-tools"><label class="owner-radar-search-label" for="owner-radar-search">Filtrer le flux</label><input id="owner-radar-search" type="search" placeholder="Compte, cours, action…" autocomplete="off"><div class="owner-radar-tool-actions"><button type="button" id="owner-radar-refresh">Actualiser maintenant</button><button type="button" id="owner-radar-pause" aria-pressed="false">Suspendre le flux</button></div><small id="owner-radar-updated" aria-live="polite">En attente de données…</small></div>
     <div class="owner-surveillance-zones" id="owner-surveillance-zones"><small>Chargement des zones actives…</small></div>
@@ -613,7 +613,7 @@
  const toggle=document.getElementById('owner-surveillance-toggle'),collapse=document.getElementById('owner-surveillance-collapse'),body=document.getElementById('owner-surveillance-body');
  function setOpen(open){root.classList.toggle('is-collapsed',!open);toggle.setAttribute('aria-expanded',String(open));body.hidden=!open;collapse.textContent=open?'−':'+';collapse.setAttribute('aria-label',open?'Réduire le radar':'Développer le radar');try{sessionStorage.setItem('owner-radar-open',open?'1':'0')}catch(_){} }
  toggle.addEventListener('click',()=>setOpen(root.classList.contains('is-collapsed')));collapse.addEventListener('click',()=>setOpen(root.classList.contains('is-collapsed')));
- try{const pref=sessionStorage.getItem('owner-radar-open');if(pref==='0'||(pref===null&&window.matchMedia('(max-width: 760px)').matches))setOpen(false)}catch(_){}
+ try{const pref=sessionStorage.getItem('owner-radar-open');setOpen(pref==='1')}catch(_){setOpen(false)}
  const text=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=String(value??'');return el};
  const actionNames={login_success:'Connexion réussie',login_failed:'Connexion refusée',user_registered:'Nouvelle inscription',user_approved:'Compte approuvé',user_rejected:'Inscription refusée',course_created:'Cours créé',course_submitted:'Cours soumis',course_approved:'Cours publié',course_rejected:'Cours refusé',course_access_request_created:'Demande d’accès',course_access_request_reviewed:'Demande traitée',token_payment_requested:'Demande de paiement',token_payment_proof_uploaded:'Justificatif transmis',token_payment_reviewed:'Paiement traité',shared_media_reviewed:'Média examiné',bot_media_technical_validation:'Bot : contrôle média',bot_settings_updated:'Réglages du bot',chat_retention_cleanup:'Nettoyage automatique',chat_retention_cleanup_manual:'Nettoyage manuel',live_call_created:'Appel lancé',live_call_ended:'Appel terminé',direct_message_reported:'Message signalé',tutor_profile_submitted:'Profil tuteur soumis',page_area_changed:'Navigation du campus'};
  function time(raw){const d=new Date(raw);return Number.isNaN(d.getTime())?'':d.toLocaleTimeString('fr-FR',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'})+'Z'}
