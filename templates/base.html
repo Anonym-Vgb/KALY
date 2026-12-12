@@ -20,9 +20,9 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.4.0-editorial">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.4.0-editorial">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.4.0-editorial">{% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.5.0-code-lab">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.5.0-code-lab">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.5.0-code-lab">{% endif %}
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -53,6 +53,7 @@
     {% if current_user and current_user.status=='approved' %}
     {% if active_disciplinary_cases %}<a class="header-guide-link" href="{{ url_for('discipline_page') }}">Convocation</a>{% endif %}
     <button type="button" class="header-back-button" data-global-back title="Revenir à la page précédente" aria-label="Retour à la page précédente">← <span>Retour</span></button>
+    <a class="header-guide-link session-test-header-link" href="{{ url_for('session_test_room') }}" title="Essayer les appels et l’atelier de programmation">⌘ Salle test</a>
     <span class="campus-live-indicator is-reconnecting" id="campus-live-status" role="status" aria-live="polite" title="Mises à jour du campus en direct"><i class="live-dot"></i><span class="live-label">Connexion live…</span></span>
     <a class="header-guide-link" href="{{ url_for('onboarding_guide') }}" title="Consulter le guide de démarrage">Guide</a>
     <a class="header-guide-link" href="{{ url_for('account_security') }}" title="Gérer le mot de passe et la sécurité du compte">Sécurité</a>
@@ -68,6 +69,7 @@
   <nav id="main-nav" aria-label="Navigation principale">
     {% if current_user and current_user.status=='approved' %}
       <a class="nav-home" href="{{ url_for('owner_control_center') if current_user.role=='owner' else (url_for('admin') if current_user.role=='admin' else url_for('dashboard')) }}">{{ 'Centre de commandement' if current_user.role=='owner' else ('Console de gestion' if current_user.role=='admin' else 'Accueil') }}</a>
+      <a class="nav-home nav-session-test" href="{{ url_for('session_test_room') }}">⌘ Salle test</a>
       {% if current_user.role not in ['owner','admin'] %}
       <details class="nav-group"><summary>Apprendre <span class="chevron">⌄</span></summary><div class="nav-menu">
         {% if current_user.role=='learner' %}<a href="{{ url_for('course_access') }}"><span class="nav-menu-icon">＋</span><span><b>Demander l’accès aux cours</b><small>Envoyer ou suivre une demande</small></span></a>{% endif %}
@@ -203,6 +205,7 @@
       <a class="sidebar-link {% if request.endpoint in ['inbox','direct_chat'] %}active{% endif %}" href="{{ url_for('inbox') }}"><span>✉</span><b>Chat individuel</b><span class="sidebar-count" id="sidebar-chat-count" {% if not unread_messages %}hidden{% endif %}>{{ unread_messages if unread_messages else '' }}</span></a>
       <a class="sidebar-link {% if request.endpoint=='announcements_page' %}active{% endif %}" href="{{ url_for('announcements_page') }}"><span>📣</span><b>Annonces générales</b></a>
       {% if current_user.role not in ['owner','admin'] or current_user.role=='owner' or admin_has_permission('manage_workspaces') %}<a class="sidebar-link {% if request.endpoint in ['workspaces_page','workspace_detail'] %}active{% endif %}" href="{{ url_for('workspaces_page') }}"><span>▦</span><b>Espaces de travail</b></a>{% endif %}
+      <a class="sidebar-link {% if request.endpoint=='session_test_room' %}active{% endif %}" href="{{ url_for('session_test_room') }}"><span>⌘</span><b>Salle de session test</b></a>
       {% if current_user.role not in ['owner','admin'] %}
       <a class="sidebar-link {% if request.endpoint in ['groups_page','group_detail'] %}active{% endif %}" href="{{ url_for('groups_page') }}"><span>◎</span><b>Groupes d’étude</b></a>
       <a class="sidebar-link {% if request.endpoint=='media_room' %}active{% endif %}" href="{{ url_for('media_room') }}"><span>▣</span><b>Médiathèque</b></a>
@@ -605,6 +608,7 @@
 })();
 </script>
 {% endif %}
+<script src="{{ url_for('static', filename='virtual_coding_lab.js') }}?v=2.5.0.1" defer></script>
 {% block scripts %}{% endblock %}
 {% if current_user and current_user.status=='approved' and current_user.role=='owner' %}
 <script>

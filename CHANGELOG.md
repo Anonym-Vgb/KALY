@@ -1,3 +1,12 @@
+## 2.5.0 — 12 décembre 2026
+
+- Ajout d'une salle test ouverte aux comptes approuvés, sans paiement ni débit de jetons.
+- Ajout d'un mini-ordinateur C/Python dans la salle test, les salles de tutorat, les séances en direct et les leçons.
+- Python exécuté dans un Web Worker avec Pyodide ; C compilé via un service Judge0 compatible, côté serveur, avec limites de ressources.
+- Brouillons sauvegardés localement par utilisateur, salle et langage ; téléchargement des fichiers source.
+- Partage d'écran autorisé à tout participant ayant rejoint un appel vidéo dans la salle test ; règles de partage des séances commerciales inchangées.
+- Aucun changement de schéma de base de données.
+
 ## 2.4.0 — 12 décembre 2026
 
 ### Correctif prioritaire des appels WebRTC

@@ -1,0 +1,50 @@
+<section class="virtual-lab" data-virtual-lab
+  data-room-key="{{ virtual_lab_room_key }}"
+  data-user-id="{{ current_user.id }}"
+  data-run-url="{{ url_for('virtual_code_run_api') }}"
+  data-status-url-template="{{ url_for('virtual_code_run_status_api', token='TOKEN_PLACEHOLDER') }}"
+  data-python-worker-url="{{ url_for('static', filename='virtual_python_worker.js') }}">
+  <div class="virtual-lab-intro">
+    <div class="virtual-lab-intro-copy">
+      <span class="eyebrow">ATELIER INTÉGRÉ</span>
+      <h2>Ton ordinateur de programmation</h2>
+      <p class="muted">Écris et teste du C ou du Python sans quitter la séance. Ton brouillon est sauvegardé sur cet appareil.</p>
+    </div>
+    <button class="button secondary virtual-lab-open" type="button" data-vlab-open aria-expanded="false">⌘ Ouvrir l’ordinateur</button>
+  </div>
+  <aside class="virtual-lab-window" data-vlab-window hidden aria-label="Ordinateur de programmation">
+    <header class="virtual-lab-window-head">
+      <div class="virtual-lab-window-title"><span class="virtual-lab-window-mark">⌘</span><span><strong>Atelier de programmation</strong><small data-vlab-room-label>Environnement de séance</small></span></div>
+      <div class="virtual-lab-window-actions"><button type="button" class="virtual-lab-icon-button" data-vlab-expand aria-label="Agrandir la fenêtre" title="Agrandir">↗</button><button type="button" class="virtual-lab-icon-button" data-vlab-close aria-label="Fermer l’ordinateur" title="Fermer">×</button></div>
+    </header>
+    <div class="virtual-lab-tabs" role="tablist" aria-label="Langage de programmation">
+      <button type="button" class="virtual-lab-tab is-active" role="tab" aria-selected="true" data-vlab-language="c">C</button>
+      <button type="button" class="virtual-lab-tab" role="tab" aria-selected="false" data-vlab-language="python">Python</button>
+      <span class="virtual-lab-runtime-note" data-vlab-status>Prêt</span>
+    </div>
+    <div class="virtual-lab-editor-wrap">
+      <label class="virtual-lab-editor-label">Éditeur <span data-vlab-filename>main.c</span></label>
+      <textarea class="virtual-lab-editor" data-vlab-editor spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Éditeur de code" wrap="off">#include &lt;stdio.h&gt;
+
+int main(void) {
+    printf("Bonjour KALYTRON !\n");
+    return 0;
+}</textarea>
+    </div>
+    <div class="virtual-lab-input-wrap">
+      <label>Entrée du programme <small>(optionnelle, utilisée par scanf ou input)</small></label>
+      <textarea data-vlab-stdin rows="2" spellcheck="false" placeholder="Exemple :\nAwa\n18"></textarea>
+    </div>
+    <div class="virtual-lab-toolbar">
+      <button type="button" class="button primary small" data-vlab-run>▶ Exécuter</button>
+      <button type="button" class="button secondary small" data-vlab-clear>Effacer la sortie</button>
+      <button type="button" class="button secondary small" data-vlab-download>Télécharger le fichier</button>
+      <span class="virtual-lab-autosave">● Brouillon local sauvegardé</span>
+    </div>
+    <section class="virtual-lab-console" aria-live="polite">
+      <div class="virtual-lab-console-head"><strong>Console</strong><span data-vlab-result-meta></span></div>
+      <pre data-vlab-output>Prêt. Écris un programme puis sélectionne « Exécuter ».</pre>
+    </section>
+    <p class="virtual-lab-footnote" data-vlab-footnote>Le code est personnel à ton navigateur. Pour le montrer au tuteur, télécharge-le ou partage-le dans la conversation. Ne saisis pas de mots de passe ni de données privées.</p>
+  </aside>
+</section>

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Salle de session test — KALYTRON Learning{% endblock %}
+{% block content %}
+<div class="page-heading session-test-heading">
+  <div><a class="back-link" href="{{ url_for('workspaces_page') }}">← Salons de travail</a><span class="eyebrow">ESPACE OUVERT · SANS PAIEMENT</span><h1>Salle de session test</h1><p class="muted">Essaie les appels, le partage d’écran et l’atelier C/Python avec d’autres membres du campus avant une vraie séance.</p></div>
+  <span class="session-test-open-label"><i></i> Ouverte aux comptes approuvés</span>
+</div>
+<section class="session-test-welcome panel">
+  <div><span class="eyebrow">COMMENT L’UTILISER</span><h2>Teste les outils avant ton cours</h2><p>Choisis un ou plusieurs participants pour lancer un appel audio ou vidéo. Ouvre ensuite l’ordinateur de programmation pour écrire, exécuter et télécharger tes exercices en C ou Python.</p></div>
+  <div class="session-test-facts"><span><b>6</b><small>participants maximum par appel</small></span><span><b>0</b><small>jeton débité</small></span><span><b>2</b><small>langages disponibles</small></span></div>
+</section>
+{% include '_live_call_panel.html' %}
+{% set virtual_lab_room_key = 'public-session-test' %}
+{% include '_virtual_coding_lab.html' %}
+<section class="notice session-test-notice"><strong>À savoir</strong><span>Cette salle est commune : les appels sont lancés sur invitation, mais le brouillon de programmation reste privé sur ton appareil. Les appels ne sont pas enregistrés. Utilise de préférence un casque et vérifie les autorisations du navigateur.</span></section>
+{% endblock %}

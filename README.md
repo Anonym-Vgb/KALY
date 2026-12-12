@@ -1,8 +1,13 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.4.0.
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. Version 2.5.0.
 Cette livraison conserve les modules applicatifs et organise la documentation sans déplacer
 les fichiers utilisés à l'exécution.
+
+
+## 2.5.0 — Salle test et ordinateur virtuel
+
+La salle `/session-test` est disponible à tous les comptes approuvés. Elle permet de tester les appels, le partage d'écran et l'atelier intégré, sans créer de séance commerciale ni débiter de jetons. Le mini-ordinateur C/Python est également intégré aux salons privés, séances en direct et pages de leçon. Python utilise Pyodide dans le navigateur ; le C passe par un exécuteur Judge0 compatible. Les brouillons restent dans le navigateur. Consulte `FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md` pour la configuration, les limites du service public, la confidentialité, le déploiement et la recette.
 
 ## Démarrage local
 

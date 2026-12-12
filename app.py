@@ -7186,6 +7186,20 @@ def workspaces_page():
             return redirect(url_for('workspace_detail',workspace_id=wid))
     return render_template('workspaces.html',workspaces=active,eligible_sessions=eligible_sessions)
 
+@app.route('/session-test')
+@login_required
+def session_test_room():
+    """A shared, non-commercial practice room for every approved campus account."""
+    c = get_db()
+    candidates = c.execute("SELECT id,display_name,role FROM users WHERE status='approved' AND id<>? ORDER BY display_name LIMIT 200", (g.user['id'],)).fetchall()
+    return render_template(
+        'session_test_room.html',
+        live_call_context_type='workspace',
+        live_call_context_id=0,
+        live_call_candidates=candidates,
+    )
+
+
 @app.route('/workspaces/<int:workspace_id>',methods=['GET','POST'])
 @login_required
 def workspace_detail(workspace_id):
@@ -7302,6 +7316,127 @@ def workspace_download(workspace_id,file_id):
     path=UPLOADS/row['stored_name']
     if not path.is_file(): abort(404)
     return send_file(path,as_attachment=True,download_name=row['original_name'])
+
+
+def _code_runner_base_url():
+    """Return the configured HTTPS Judge0-compatible endpoint."""
+    raw = os.environ.get('KALYTRON_CODE_RUNNER_URL', 'https://ce.judge0.com').strip().rstrip('/')
+    parsed = urlsplit(raw)
+    if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise RuntimeError('Le service de compilation doit utiliser une URL HTTPS valide.')
+    return raw
+
+
+def _code_runner_request(path, method='GET', payload=None):
+    base = _code_runner_base_url()
+    headers = {'Accept': 'application/json', 'User-Agent': 'KALYTRON-Learning-CodeLab/2.5'}
+    data = None
+    if payload is not None:
+        data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        headers['Content-Type'] = 'application/json'
+    api_token = os.environ.get('KALYTRON_CODE_RUNNER_TOKEN', '').strip()
+    if api_token:
+        headers['X-Auth-Token'] = api_token
+    req = Request(base + path, data=data, headers=headers, method=method)
+    with urlopen(req, timeout=18 if method == 'POST' else 10) as response:
+        raw = response.read(256 * 1024)
+    try:
+        result = json.loads(raw.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise RuntimeError('Le compilateur a renvoyé une réponse illisible.') from exc
+    if not isinstance(result, dict):
+        raise RuntimeError('Le compilateur a renvoyé un format inattendu.')
+    return result
+
+
+@app.route('/api/code-run', methods=['POST'])
+@login_required
+def virtual_code_run_api():
+    """Submit a bounded C program to a sandboxed Judge0-compatible runner."""
+    data = request.get_json(silent=True) or {}
+    language = str(data.get('language', '')).strip().lower()
+    source = data.get('code', '')
+    stdin_text = data.get('stdin', '')
+    if language != 'c':
+        return jsonify({'ok': False, 'error': 'Ce service compile uniquement le langage C. Python est exécuté localement dans ton navigateur.'}), 400
+    if not isinstance(source, str) or not source.strip() or len(source.encode('utf-8')) > 12000:
+        return jsonify({'ok': False, 'error': 'Le code C doit contenir entre 1 et 12 000 octets.'}), 413
+    if not isinstance(stdin_text, str) or len(stdin_text.encode('utf-8')) > 2000:
+        return jsonify({'ok': False, 'error': 'Les données d’entrée sont limitées à 2 000 octets.'}), 413
+    last_run = float(session.get('code_runner_last_at', 0) or 0)
+    if time.time() - last_run < 2.0:
+        return jsonify({'ok': False, 'error': 'Patiente deux secondes avant une nouvelle compilation.'}), 429
+    session['code_runner_last_at'] = time.time()
+    try:
+        language_id = int(os.environ.get('KALYTRON_C_LANGUAGE_ID', '4'))
+        if language_id < 1 or language_id > 10000:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({'ok': False, 'error': 'La configuration du compilateur C est invalide.'}), 503
+    payload = {
+        'source_code': source,
+        'language_id': language_id,
+        'stdin': stdin_text,
+        'cpu_time_limit': 1.0,
+        'cpu_extra_time': 0.5,
+        'wall_time_limit': 5.0,
+        'memory_limit': 128000,
+        'stack_limit': 64000,
+        'max_processes_and_or_threads': 5,
+        'max_file_size': 1024,
+    }
+    try:
+        result = _code_runner_request('/submissions/?base64_encoded=false&wait=false', method='POST', payload=payload)
+        token = str(result.get('token', '')).strip()
+        if not re.fullmatch(r'[A-Za-z0-9-]{20,80}', token):
+            raise RuntimeError('Le compilateur n’a pas renvoyé de référence de compilation valide.')
+        tokens = session.get('code_runner_tokens', [])
+        tokens = tokens if isinstance(tokens, list) else []
+        tokens = [str(value) for value in tokens[-11:] if isinstance(value, str)]
+        tokens.append(token)
+        session['code_runner_tokens'] = tokens
+        return jsonify({'ok': True, 'token': token, 'status': 'queued'}), 202
+    except HTTPError as exc:
+        try:
+            detail = json.loads(exc.read(32 * 1024).decode('utf-8')).get('error', '')
+        except Exception:
+            detail = ''
+        app.logger.warning('Code runner rejected a C submission user_id=%s status=%s', g.user['id'], exc.code)
+        if exc.code == 503:
+            message = 'Le compilateur est momentanément saturé. Réessaie plus tard.'
+        else:
+            message = 'Le compilateur a refusé cette demande. Vérifie le code et réessaie.'
+        return jsonify({'ok': False, 'error': message, 'detail': str(detail)[:240]}), 502
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, RuntimeError) as exc:
+        app.logger.warning('Code runner unavailable user_id=%s error=%s', g.user['id'], type(exc).__name__)
+        return jsonify({'ok': False, 'error': 'Le service de compilation C est momentanément indisponible. Ton code reste enregistré dans ton navigateur.'}), 503
+
+
+@app.route('/api/code-run/<token>', methods=['GET'])
+@login_required
+def virtual_code_run_status_api(token):
+    tokens = session.get('code_runner_tokens', [])
+    if not isinstance(tokens, list) or token not in tokens or not re.fullmatch(r'[A-Za-z0-9-]{20,80}', str(token)):
+        abort(404)
+    try:
+        fields = 'stdout,stderr,compile_output,message,status,time,memory'
+        result = _code_runner_request('/submissions/' + token + '?' + urlencode({'base64_encoded': 'false', 'fields': fields}))
+        status = result.get('status') if isinstance(result.get('status'), dict) else {}
+        return jsonify({
+            'ok': True,
+            'finished': int(status.get('id') or 0) not in (0, 1, 2),
+            'status': str(status.get('description') or 'En cours')[:100],
+            'status_id': int(status.get('id') or 0),
+            'stdout': str(result.get('stdout') or '')[:12000],
+            'stderr': str(result.get('stderr') or '')[:6000],
+            'compile_output': str(result.get('compile_output') or '')[:6000],
+            'message': str(result.get('message') or '')[:1000],
+            'time': str(result.get('time') or '')[:30],
+            'memory': str(result.get('memory') or '')[:30],
+        })
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError, TypeError, RuntimeError) as exc:
+        app.logger.warning('Code runner poll failed user_id=%s error=%s', g.user['id'], type(exc).__name__)
+        return jsonify({'ok': False, 'error': 'Impossible de récupérer le résultat de la compilation. Réessaie dans quelques instants.'}), 503
 
 # --- Laboratoire de chimie : simulation virtuelle, jamais une procédure réelle ---
 @app.route('/labs/chemistry')
@@ -9898,6 +10033,13 @@ def _live_call_context(context_type, context_id, user_id, include_candidates=Tru
         return {'type': context_type, 'id': context_id, 'key': key, 'title': f'Conversation avec {target["display_name"]}',
                 'candidates': [target], 'notification_url': url_for('direct_chat', user_id=user_id), 'target': target}
     if context_type == 'workspace':
+        # Workspace id 0 is a reserved public practice room. Real tutor_workspaces use
+        # positive auto-increment IDs, so this reuses the existing live_calls constraint
+        # without a schema migration or a synthetic tutor/paid session.
+        if context_id == 0:
+            candidates = c.execute("SELECT id,display_name,role FROM users WHERE status='approved' AND id<>? ORDER BY display_name LIMIT 200", (user_id,)).fetchall() if include_candidates else []
+            return {'type': 'workspace', 'id': 0, 'key': 'workspace:0', 'title': 'Salle de session test',
+                    'candidates': candidates, 'notification_url': url_for('session_test_room')}
         workspace = c.execute("SELECT w.*,u.display_name AS tutor_name FROM tutor_workspaces w JOIN users u ON u.id=w.tutor_id WHERE w.id=? AND w.status='active'", (context_id,)).fetchone()
         if not workspace:
             abort(404)
@@ -10406,8 +10548,10 @@ def live_call_annotations_api(call_id):
             annotation_type = 'text'
         elif kind in {'clear', 'undo', 'share_start', 'share_stop'}:
             if kind in {'share_start', 'share_stop'}:
-                if call['context_type'] != 'tutor_session' or g.user['role'] not in {'teacher', 'admin', 'owner'}:
-                    return jsonify({'ok': False, 'error': 'Seul le formateur autorisé peut piloter le partage d’écran de cette séance.'}), 403
+                is_public_test_room = call['context_type'] == 'workspace' and int(call['context_id']) == 0
+                is_authorized_tutor_session = call['context_type'] == 'tutor_session' and g.user['role'] in {'teacher', 'admin', 'owner'}
+                if not (is_public_test_room or is_authorized_tutor_session):
+                    return jsonify({'ok': False, 'error': 'Le partage d’écran n’est pas autorisé dans ce contexte.'}), 403
             safe_payload = {}
             annotation_type = kind
         else:

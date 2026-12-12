@@ -144,6 +144,7 @@
     {% set live_call_candidates = [{'id': (s.tutor_id if current_user.id==s.student_id else s.student_id), 'display_name': (s.tutor_name if current_user.id==s.student_id else s.student_name), 'role': ('teacher' if current_user.id==s.student_id else 'learner')}] %}
     {% set live_call_context_type = 'tutor_session' %}{% set live_call_context_id = s.id %}
     {% include '_live_call_panel.html' %}
+    {% set virtual_lab_room_key = 'tutor-session-' ~ s.id %}{% include '_virtual_coding_lab.html' %}
     {% endif %}
   </section>
   {% elif current_user.id==s.tutor_id and s.pedagogical_stage!='live' and s.lesson_ends_at %}<div class="notice"><strong>Accès au salon terminé</strong><span>Le créneau payé est terminé. Tu n’as plus accès au salon ni à ses échanges ; les journaux sont conservés pour les contrôles du propriétaire.</span></div>
