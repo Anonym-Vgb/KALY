@@ -1,4 +1,4 @@
-# Programmer une séance de visio — KALYTRON 2.7.0
+# Programmer une séance de visio — KALYTRON 2.7.1
 
 ## Pour le tuteur ou le propriétaire
 
@@ -17,7 +17,7 @@ Chaque élève sélectionné reçoit un message privé avec un bouton **Rejoindr
 3. Clique sur **Rejoindre la séance**.
 4. La salle de cours s'ouvre ; rejoins ensuite l'appel audio/vidéo lancé par l'organisateur.
 
-L'accès élève ouvre 10 minutes avant l'heure. L'organisateur peut ouvrir la salle 30 minutes avant.
+La salle est accessible dès sa création au tuteur, aux élèves invités et aux comptes approuvés disposant du code privé. La date et l'heure servent au planning et ne bloquent pas l'accès.
 
 ## Important
 

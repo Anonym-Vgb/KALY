@@ -82,7 +82,7 @@ class VirtualCodingLabContractTests(unittest.TestCase):
         self.assertNotIn("tutor_session_id", page)
 
     def test_version_and_documentation_exist(self):
-        self.assertEqual((ROOT / "VERSION.txt").read_text(encoding="utf-8").strip(), "2.7.0")
+        self.assertEqual((ROOT / "VERSION.txt").read_text(encoding="utf-8").strip(), "2.7.1")
         self.assertTrue((ROOT / "FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md").is_file())
         self.assertIn("Judge0", (ROOT / "FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md").read_text(encoding="utf-8"))
 

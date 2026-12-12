@@ -7294,30 +7294,13 @@ def _delete_workspace(c, workspace, reason='Le tuteur a quitté le salon.'):
     log_action('workspace_auto_deleted','tutor_workspace',workspace['id'],reason[:300])
 
 def _complete_expired_class_sessions(c):
-    """Close scheduled classes after their planned end plus a short grace period."""
-    current = datetime.now(timezone.utc)
-    rows = c.execute("""SELECT cs.id,cs.workspace_id,cs.title,cs.scheduled_at,cs.duration_minutes
-        FROM class_sessions cs WHERE cs.status IN ('scheduled','live')""").fetchall()
-    completed = 0
-    for row in rows:
-        starts = utc_datetime(row['scheduled_at'])
-        if not starts:
-            continue
-        deadline = starts + timedelta(minutes=int(row['duration_minutes'] or 60) + 30)
-        if current >= deadline:
-            stamp = now()
-            c.execute("UPDATE class_sessions SET status='completed',updated_at=? WHERE id=? AND status IN ('scheduled','live')", (stamp,row['id']))
-            if row['workspace_id']:
-                c.execute("UPDATE tutor_workspaces SET status='closed',closed_at=? WHERE id=? AND status='active'", (stamp,row['workspace_id']))
-            recipients = c.execute("SELECT user_id FROM tutor_workspace_members WHERE workspace_id=? AND status<>'left'", (row['workspace_id'],)).fetchall() if row['workspace_id'] else []
-            for recipient in recipients:
-                create_notification(c, recipient['user_id'], 'class_session_completed', 'Séance terminée',
-                    f"La séance « {row['title']} » est arrivée à son terme.", url_for('class_sessions_page'),
-                    f"class-session-completed:{row['id']}:{recipient['user_id']}")
-            completed += 1
-    if completed:
-        c.commit()
-    return completed
+    """Keep a created class room open until its organiser explicitly ends it.
+
+    The scheduled time and duration are planning metadata, not an access lease.
+    This prevents a tutor or learner from losing a room merely because the
+    calendar time passed while they were reconnecting or working asynchronously.
+    """
+    return 0
 
 
 def cleanup_expired_workspaces(c):
@@ -7416,7 +7399,9 @@ def class_sessions_page():
         subject = request.form.get('subject', '').strip()[:100]
         description = request.form.get('description', '').strip()[:1500]
         try:
-            scheduled_at = parse_class_schedule(request.form.get('scheduled_at'))
+            schedule_value = (request.form.get('scheduled_at') or '').strip()
+            scheduled_at = (parse_class_schedule(schedule_value) if schedule_value
+                            else datetime.now(timezone.utc).replace(microsecond=0).isoformat(timespec='seconds'))
             duration = validate_class_duration(request.form.get('duration_minutes', '60'))
             invite_ids = normalize_class_invite_ids(request.form.getlist('invite_user_ids'), maximum=30)
         except ValueError as exc:
@@ -7485,9 +7470,42 @@ def class_sessions_page():
             JOIN tutor_workspace_members m ON m.workspace_id=cs.workspace_id AND m.user_id=?
             JOIN users u ON u.id=cs.created_by WHERE m.status<>'left'
             ORDER BY CASE cs.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,cs.scheduled_at DESC LIMIT 100""", (g.user['id'],)).fetchall()
-    default_time = (datetime.now(timezone.utc) + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
+    default_time = ''
     return render_template('class_sessions.html', class_sessions=rows, candidates=candidates,
                            can_schedule=can_schedule, default_scheduled_at=default_time)
+
+
+@app.route('/class-sessions/join-code', methods=['POST'])
+@login_required
+def class_session_join_code():
+    """Join an open classroom with its private access code."""
+    if g.user['status'] != 'approved':
+        abort(403)
+    code = re.sub(r'\s+', '', str(request.form.get('access_code', '') or '')).upper()[:24]
+    if not re.fullmatch(r'[A-Z0-9]{7,16}', code):
+        flash('Code privé invalide ou salle indisponible.', 'danger')
+        return redirect(url_for('class_sessions_page'))
+    c = get_db()
+    matches = c.execute("""SELECT cs.id AS session_id,cs.created_by,w.id AS workspace_id
+        FROM class_sessions cs JOIN tutor_workspaces w ON w.id=cs.workspace_id
+        WHERE UPPER(w.access_code)=? AND w.status='active'
+          AND cs.status IN ('scheduled','live') LIMIT 2""", (code,)).fetchall()
+    # Codes are random and must identify exactly one active room. Never disclose
+    # whether a partial/non-existent code matched an account or workspace.
+    if len(matches) != 1:
+        flash('Code privé invalide ou salle indisponible.', 'danger')
+        return redirect(url_for('class_sessions_page'))
+    item = matches[0]
+    stamp = now()
+    c.execute("""INSERT INTO tutor_workspace_members(workspace_id,user_id,invited_by,joined_at,status)
+        VALUES(?,?,?,?, 'invited')
+        ON CONFLICT(workspace_id,user_id) DO UPDATE SET
+          invited_by=excluded.invited_by,joined_at=excluded.joined_at,status='invited'""",
+        (item['workspace_id'], g.user['id'], item['created_by'], stamp))
+    log_action('class_session_joined_by_code', 'class_session', item['session_id'],
+               f"workspace={item['workspace_id']}; user={g.user['id']}")
+    c.commit()
+    return redirect(url_for('class_session_join', session_id=item['session_id']))
 
 
 @app.route('/class-sessions/<int:session_id>/join')
@@ -7506,12 +7524,7 @@ def class_session_join(session_id):
     is_invited = bool(member and member['status'] in ('invited', 'active'))
     if not (is_host or is_invited or (is_owner and item['status'] == 'live')):
         abort(403)
-    start = utc_datetime(item['scheduled_at'])
-    current = datetime.now(timezone.utc)
-    earliest = start - timedelta(minutes=30 if is_host else 10) if start else current
-    if current < earliest:
-        flash('La salle sera accessible 30 minutes avant le début pour le tuteur et 10 minutes avant pour les élèves.', 'info')
-        return redirect(url_for('class_sessions_page') + f'#class-session-{session_id}')
+    # Access is controlled by host/invitation/private code, never by the calendar clock.
     if is_host and item['status'] == 'scheduled':
         c.execute("UPDATE class_sessions SET status='live',updated_at=? WHERE id=?", (now(), session_id))
     if is_invited and member['status'] == 'invited':
@@ -7749,7 +7762,12 @@ def virtual_code_run_api():
         return jsonify({'ok': False, 'error': 'Patiente deux secondes avant une nouvelle compilation.'}), 429
     session['code_runner_last_at'] = time.time()
     try:
-        language_id = int(os.environ.get('KALYTRON_C_LANGUAGE_ID', '4'))
+        language_id = int(os.environ.get('KALYTRON_C_LANGUAGE_ID', '50'))
+        # Judge0 CE's current active C/GCC entry is 50. Older deployments may
+        # still carry 4 from an obsolete sample configuration; migrate that
+        # legacy value automatically only for the public CE endpoint.
+        if language_id == 4 and _code_runner_base_url().rstrip('/') == 'https://ce.judge0.com':
+            language_id = 50
         if language_id < 1 or language_id > 10000:
             raise ValueError
     except (TypeError, ValueError):

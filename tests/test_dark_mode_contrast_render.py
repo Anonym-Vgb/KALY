@@ -28,7 +28,7 @@ def test_cards_and_management_surfaces_have_dark_overrides():
 
 def test_base_template_busts_old_css_cache():
     base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
-    assert "v=2.3.0-studio-redesign" in base
+    assert "release_271_polish.css" in base and "v=2.7.1" in base
     assert "v=1.6.1-fidelisation-assistance" not in base
 
 

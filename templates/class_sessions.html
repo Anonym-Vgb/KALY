@@ -11,6 +11,16 @@
     <a class="class-session-demo-link" href="{{ url_for('session_test_room') }}"><span aria-hidden="true">◉</span><span><b>Essayer la salle de session test</b><small>Tester micro, caméra, partage et programmation sans paiement</small></span><span aria-hidden="true">↗</span></a>
   </header>
 
+  <section class="panel class-session-code-panel" aria-labelledby="class-session-code-title">
+    <div><span class="eyebrow">ACCÈS PAR CODE PRIVÉ</span><h2 id="class-session-code-title">Tu as reçu un code de salle ?</h2><p>Entre le code communiqué par le tuteur ou le propriétaire. Seuls les membres invités ou détenteurs du code peuvent entrer.</p></div>
+    <form method="post" action="{{ url_for('class_session_join_code') }}" class="class-session-code-form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label class="sr-only" for="class-session-access-code">Code privé de la salle</label>
+      <input id="class-session-access-code" name="access_code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" minlength="7" maxlength="16" pattern="[A-Za-z0-9]{7,16}" placeholder="EX. KALYTRON8" required>
+      <button class="button primary" type="submit">Rejoindre avec le code</button>
+    </form>
+  </section>
+
   {% if can_schedule %}
   <div class="class-session-layout">
     <section class="panel class-session-form-panel">
@@ -21,7 +31,7 @@
         <label>Matière<input name="subject" maxlength="100" minlength="2" required placeholder="Ex. Algorithmique et programmation"></label>
         <label>Ce que vous allez travailler <span class="optional-label">Facultatif</span><textarea name="description" rows="3" maxlength="1500" placeholder="Notions, exercices, objectifs à atteindre…"></textarea></label>
         <div class="class-session-form-row">
-          <label>Date et heure (heure du Burkina Faso)<input type="datetime-local" name="scheduled_at" value="{{ default_scheduled_at }}" required><small>Heure locale du Burkina Faso. Les invitations indiquent la même heure.</small></label>
+          <label>Date et heure (facultatif)<input type="datetime-local" name="scheduled_at" value="{{ default_scheduled_at }}"><small>Laisse vide pour ouvrir la salle immédiatement. Si tu renseignes une date, elle sert au planning : elle ne bloque pas l'accès.</small></label>
           <label>Durée<select name="duration_minutes">{% for minutes in [30,45,60,90,120,180] %}<option value="{{ minutes }}" {% if minutes==60 %}selected{% endif %}>{{ minutes }} minutes</option>{% endfor %}</select></label>
         </div>
         <div class="class-session-section-head invite-head"><span class="class-session-step">02</span><div><h2>Inviter les élèves</h2><p>Chaque élève reçoit un message privé et une notification avec le bouton pour rejoindre.</p></div></div>
@@ -42,7 +52,7 @@
     </section>
     <aside class="class-session-side-notes">
       <article class="class-session-note-card"><span class="eyebrow">FONCTIONNEMENT</span><h3>Simple pour toi et tes élèves</h3><ol><li>Tu programmes la date et choisis tes élèves.</li><li>Ils reçoivent un message privé et une notification.</li><li>À l'heure prévue, tu ouvres la salle et démarres l'appel.</li><li>Les élèves cliquent sur leur invitation pour entrer.</li></ol></article>
-      <article class="class-session-note-card subtle"><span class="eyebrow">ACCÈS À LA SALLE</span><p>Le tuteur peut entrer 30 minutes avant le début. Les élèves peuvent entrer 10 minutes avant. La salle est fermée après la séance.</p></article>
+      <article class="class-session-note-card subtle"><span class="eyebrow">ACCÈS À LA SALLE</span><p>La salle est accessible dès sa création. Les élèves peuvent entrer grâce à leur invitation ou au code privé. Elle reste ouverte jusqu'à ce que tu l'annules ou que tu termines le cours.</p></article>
     </aside>
   </div>
   {% endif %}
@@ -54,7 +64,7 @@
       <article class="class-session-card {% if item.status=='live' %}is-live{% endif %}" id="class-session-{{ item.id }}">
         <div class="class-session-date"><b>{{ item.scheduled_at[8:10] }}</b><span>{{ item.scheduled_at[5:7] }}/{{ item.scheduled_at[:4] }}</span></div>
         <div class="class-session-card-main">
-          <div class="class-session-card-meta"><span class="class-session-status status-{{ item.status }}">{{ {'scheduled':'Programmée','live':'En direct','completed':'Terminée','cancelled':'Annulée'}.get(item.status,item.status) }}</span><span>{{ item.scheduled_at[11:16] }} UTC · {{ item.duration_minutes }} min</span></div>
+          <div class="class-session-card-meta"><span class="class-session-status status-{{ item.status }}">{{ {'scheduled':'Programmée','live':'En direct','completed':'Terminée','cancelled':'Annulée'}.get(item.status,item.status) }}</span><span>{{ item.scheduled_at[11:16] }} · {{ item.duration_minutes }} min</span></div>
           <h3>{{ item.title }}</h3>
           <p>{{ item.subject }}{% if not can_schedule %} · Organisée par {{ item.host_name }}{% endif %}</p>
           {% if item.description %}<p class="class-session-card-description">{{ item.description }}</p>{% endif %}

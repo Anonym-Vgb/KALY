@@ -22,7 +22,7 @@
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.7.0">
   {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.6.0">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.6.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='navigation_refinement.css') }}?v=2.7.0">{% if request.endpoint=='class_sessions_page' %}<link rel="stylesheet" href="{{ url_for('static',filename='session_planner.css') }}?v=2.7.0">{% endif %}{% if request.endpoint=='meeting_room' %}<link rel="stylesheet" href="{{ url_for('static',filename='meeting.css') }}?v=2.7.0">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.6.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='navigation_refinement.css') }}?v=2.7.0">{% if request.endpoint=='class_sessions_page' %}<link rel="stylesheet" href="{{ url_for('static',filename='session_planner.css') }}?v=2.7.0">{% endif %}{% if request.endpoint=='meeting_room' %}<link rel="stylesheet" href="{{ url_for('static',filename='meeting.css') }}?v=2.7.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='release_271_polish.css') }}?v=2.7.1">
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
@@ -80,8 +80,9 @@
   </nav>
 </header>
 {% if current_user and current_user.status=='approved' %}
-<div class="app-shell">
-  <aside class="app-sidebar" aria-label="Menu principal du campus">
+<div class="app-shell" id="campus-app-shell">
+  <button type="button" class="mobile-sidebar-toggle" id="mobile-sidebar-toggle" aria-expanded="false" aria-controls="campus-sidebar"><span aria-hidden="true">☰</span><b>Navigation</b><span class="mobile-sidebar-chevron" aria-hidden="true">⌄</span></button>
+  <aside class="app-sidebar" id="campus-sidebar" aria-label="Menu principal du campus">
     <div class="sidebar-account">{% if profile_has_photo %}<img class="account-avatar account-avatar-photo" src="{{ url_for('profile_photo',user_id=current_user.id) }}" alt="">{% else %}<span class="account-avatar">{{ current_user.display_name[:1]|upper }}</span>{% endif %}<span><b>{{ current_user.display_name }}{% if current_user.is_verified %} <span class="owner-verified-badge" aria-label="Profil vérifié">✓</span>{% endif %}</b><small>{{ roles[current_user.role] }}</small></span></div>
     <nav class="sidebar-nav sidebar-nav-organized" aria-label="Espaces du campus">
       <a class="sidebar-link {% if request.endpoint in ['dashboard','admin','owner_control_center'] %}active{% endif %}" href="{{ url_for('owner_control_center') if current_user.role=='owner' else (url_for('admin') if current_user.role=='admin' else url_for('dashboard')) }}"><span>⌂</span><b>Accueil</b></a>
@@ -225,7 +226,7 @@
 <footer class="footer"><div class="footer-brand"><img class="brand-logo" src="{{ url_for('static', filename='campus-numerique.svg') }}" alt="" width="40" height="40"><span><b>KALYTRON Learning</b><small>Apprendre · Se mesurer · Transmettre</small></span></div><div class="footer-meta"><span>© {{ current_year }} KALYTRON Learning</span><span>Visioconférence, compétitions et tutorat sur un même campus.</span></div></footer>
 <script>
 (function(){
- const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav');
+ const root=document.documentElement,btn=document.getElementById('theme-toggle'),menu=document.getElementById('menu-toggle'),nav=document.getElementById('main-nav'),sidebarToggle=document.getElementById('mobile-sidebar-toggle'),appShell=document.getElementById('campus-app-shell');
  {% if current_user and current_user.status=='approved' %}
  const loginUrl={{ url_for('login')|tojson }};
  const loginPath=new URL(loginUrl,window.location.origin).pathname;
@@ -369,6 +370,13 @@
  function label(){if(btn)btn.innerHTML=(root.dataset.theme==='dark'?'☀ <span>Mode jour</span>':'☾ <span>Mode nuit</span>')}label();
  btn?.addEventListener('click',()=>{const dark=root.dataset.theme!=='dark';if(dark)root.dataset.theme='dark';else delete root.dataset.theme;try{localStorage.setItem('vc-theme',dark?'dark':'light')}catch(e){}label()});
  menu?.addEventListener('click',()=>{const open=nav.classList.toggle('nav-open');menu.setAttribute('aria-expanded',String(open))});
+ if(sidebarToggle&&appShell){
+   const setSidebarOpen=open=>{appShell.classList.toggle('mobile-sidebar-open',!!open);sidebarToggle.setAttribute('aria-expanded',String(!!open));sidebarToggle.querySelector('.mobile-sidebar-chevron')?.replaceChildren(document.createTextNode(open?'⌃':'⌄'));};
+   setSidebarOpen(false);
+   sidebarToggle.addEventListener('click',()=>setSidebarOpen(!appShell.classList.contains('mobile-sidebar-open')));
+   appShell.querySelectorAll('.app-sidebar a').forEach(link=>link.addEventListener('click',()=>{if(window.matchMedia('(max-width:760px)').matches)setSidebarOpen(false);}));
+   document.addEventListener('keydown',event=>{if(event.key==='Escape')setSidebarOpen(false);});
+ }
  // Track the real in-app navigation sequence per browser tab. This is used only
  // when the browser referrer is unavailable (for example, a direct deep link).
  const appHome={{ (url_for('owner_control_center') if current_user and current_user.role=='owner' else (url_for('admin') if current_user and current_user.role=='admin' else url_for('dashboard')))|tojson }};

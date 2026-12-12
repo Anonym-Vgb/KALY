@@ -1,3 +1,12 @@
+# KALYTRON Learning 2.7.1 — 12 décembre 2026
+
+- Accès immédiat aux salles de cours après création ; date facultative et accès par code privé pour les comptes approuvés.
+- Les salles ne se ferment plus automatiquement à l'heure/durée prévue : le tuteur les termine explicitement.
+- Script WebRTC chargé dans la salle de session test.
+- Correction du remplacement de l'identifiant de réunion qui causait des liens 404.
+- Correctif du compilateur C Judge0 : défaut actif C GCC 9.2.0 (ID 50).
+- Assistant/radar harmonisés, mode sombre noir et navigation latérale repliable sur mobile.
+
 ## 2.7.0 — Parcours des réunions et programmation simple (12 décembre 2026)
 
 - Accès direct « Programmer une séance » pour les tuteurs et le propriétaire dans l’en-tête, le menu Réunions & salles, le tableau de bord et les pages de tutorat.

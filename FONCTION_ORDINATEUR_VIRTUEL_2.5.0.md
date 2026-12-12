@@ -30,7 +30,7 @@ L'atelier est utilisable avec la configuration par défaut de l'instance publiqu
 
 ```text
 KALYTRON_CODE_RUNNER_URL=https://ce.judge0.com
-KALYTRON_C_LANGUAGE_ID=4
+KALYTRON_C_LANGUAGE_ID=50
 ```
 
 Variable facultative :
@@ -41,7 +41,7 @@ KALYTRON_CODE_RUNNER_TOKEN=
 
 - `KALYTRON_CODE_RUNNER_URL` : URL HTTPS de toute instance Judge0 compatible. Si elle est absente, KALYTRON prend `https://ce.judge0.com`.
 - `KALYTRON_CODE_RUNNER_TOKEN` : jeton facultatif transmis dans l'en-tête `X-Auth-Token`, à utiliser avec une instance privée qui le prend en charge.
-- `KALYTRON_C_LANGUAGE_ID` : identifiant du langage C côté instance Judge0 ; valeur par défaut `4` pour C (GCC 7.2.0) sur l'instance publique de référence utilisée ici. Les identifiants peuvent différer sur un service autohébergé.
+- `KALYTRON_C_LANGUAGE_ID` : identifiant du langage C côté instance Judge0 ; valeur par défaut `50` pour C (GCC 9.2.0) dans la liste des langages actifs Judge0 CE consultée en décembre 2026. Les identifiants peuvent différer sur un service autohébergé.
 
 **Limite importante :** l'API publique Judge0 n'a pas de garantie de disponibilité et sa documentation la destine aux petits projets/tests. Elle peut être soumise à des quotas ou à des changements. Avant une ouverture à grande échelle, déployer une instance Judge0 dédiée, la protéger par un jeton et régler les limites de ressources. Ne pas promettre un quota public fixe.
 

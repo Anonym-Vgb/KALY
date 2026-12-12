@@ -45,12 +45,14 @@ def test_schedule_creation_is_non_commercial_and_access_is_controlled():
     assert "INSERT INTO token_ledger" not in route
     assert "if not invite_ids" in route
     assert "is_host or is_invited" in join_route
-    assert "timedelta(minutes=30 if is_host else 10)" in join_route
+    assert "timedelta(minutes=30 if is_host else 10)" not in join_route
+    assert "join-code" in APP
+    assert "access_code" in APP[APP.index("def class_session_join_code") : APP.index("def class_session_join(session_id)")]
 
 
 def test_schedule_form_explains_local_time_and_invitation_flow():
-    assert "Date et heure (heure du Burkina Faso)" in SESSIONS
-    assert "heure locale du burkina faso" in SESSIONS.lower()
+    assert "Date et heure (facultatif)" in SESSIONS
+    assert "Laisse vide pour ouvrir la salle immédiatement" in SESSIONS
     assert "message privé" in SESSIONS.lower()
     assert "30 maximum" in SESSIONS
     assert "class-session-select-visible" in SESSIONS

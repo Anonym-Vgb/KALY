@@ -1,6 +1,14 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.7.0.**
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.7.1.**
+
+## 2.7.1 — Accès aux salles, appels et atelier C
+
+Les salles de cours sont accessibles dès leur création : la date est facultative et ne bloque plus l'entrée. Les membres approuvés peuvent entrer s'ils ont été invités ou s'ils possèdent le code privé. La salle reste ouverte jusqu'à sa clôture ou son annulation explicite par l'organisateur. La salle de session test charge maintenant le script WebRTC ; les URL d'appels remplacent correctement l'identifiant, y compris lorsque celui-ci se trouve en fin de chemin. Le compilateur C utilise par défaut le langage C/GCC actif (Judge0 CE, ID 50), avec une adaptation automatique de l'ancien ID 4 pour l'instance publique.
+
+L'assistant et le radar reprennent la palette KALYTRON avec des contrastes renforcés. Le mode sombre utilise un fond noir/graphite. Sur mobile, le menu latéral est replié derrière le bouton « Navigation » et peut être ouvert ou refermé à la demande.
+
+Voir `CORRECTIF_KALYTRON_2.7.1.md` pour les changements et les tests. Aucun secret ni identifiant de service n'est ajouté au dépôt ; les variables ExpressTURN existantes sont conservées.
 
 ## 2.7.0 — Organisation du campus et programmation des séances
 
