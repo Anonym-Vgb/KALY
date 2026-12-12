@@ -56,3 +56,55 @@
 .meeting-page .meeting-side-panel[hidden]{display:none!important}.meeting-side-panel>header{display:flex;align-items:center;justify-content:space-between;padding:.2rem .2rem .7rem;border-bottom:1px solid #514653;margin-bottom:.65rem}.meeting-side-panel>header button{border:0;background:transparent;color:#fff;font-size:1.35rem;cursor:pointer}.meeting-side-roster{display:grid;gap:.45rem}.meeting-side-roster .live-call-person{justify-content:flex-start;min-width:0;border-radius:10px;padding:.5rem;background:#332d38;color:#f8f2ea}.meeting-side-roster .live-call-person small{margin-left:auto}
 .meeting-page .meeting-layout-focus .live-call-media-tile{display:none!important}.meeting-page .meeting-layout-focus .live-call-media-tile.is-focus{display:grid!important;width:100%;height:100%;max-height:none}.meeting-page .live-call-local-tile{touch-action:none;cursor:move}.meeting-page .live-call-stage{position:relative}
 @media(max-width:760px){.meeting-page .meeting-side-panel{top:64px;right:7px;bottom:84px;width:min(310px,calc(100vw - 14px))}.meeting-page .live-call-callbar .actions [data-meeting-participants],.meeting-page .live-call-callbar .actions [data-meeting-layout-toggle],.meeting-page .live-call-callbar .actions [data-meeting-chat-open]{min-width:54px;font-size:.58rem}}
+
+
+/* KALYTRON 2.7 — meeting chat, device preview and accessible participant identity */
+.meeting-page .meeting-side-panel{display:flex;flex-direction:column;overflow:hidden;padding:.75rem}
+.meeting-side-tabs{display:flex;gap:.35rem;padding:.25rem;margin-bottom:.45rem;border-radius:10px;background:#1d1922}
+.meeting-side-tabs button{flex:1;border:0;border-radius:8px;padding:.55rem .65rem;background:transparent;color:#cfc4d0;font-size:.75rem;font-weight:750;cursor:pointer}
+.meeting-side-tabs button[aria-selected="true"]{background:#594152;color:#fff}
+.meeting-side-roster{min-height:0;flex:1;overflow:auto;align-content:start}
+.meeting-chat-pane{min-height:0;flex:1;flex-direction:column;overflow:hidden}
+.meeting-chat-pane[hidden]{display:none!important}
+.meeting-chat-list{min-height:0;flex:1;overflow:auto;display:flex;flex-direction:column;gap:.55rem;padding:.35rem .1rem .7rem;overscroll-behavior:contain}
+.meeting-chat-message{display:flex;align-items:flex-start;gap:.5rem;max-width:100%;border-left:3px solid var(--chat-accent,#806079);padding:.35rem .45rem;border-radius:8px;background:#312b36}
+.meeting-chat-message.is-mine{background:#3a2f3b}
+.meeting-chat-avatar{width:30px;height:30px;flex:0 0 30px;display:grid;place-items:center;border-radius:50%;object-fit:cover;background:var(--chat-accent,#806079);color:#fff;font-size:.73rem;font-weight:800;border:2px solid color-mix(in srgb,var(--chat-accent,#806079) 70%,white)}
+.meeting-chat-message-body{min-width:0;flex:1}
+.meeting-chat-message-meta{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;color:#fff;font-size:.7rem}
+.meeting-chat-message-meta strong{color:#f0d9d1}
+.meeting-chat-message-meta time{margin-left:auto;color:#b9adbb;font-size:.62rem}
+.meeting-chat-message-body p{margin:.2rem 0 0;color:#f0eaf0;font-size:.76rem;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.meeting-chat-composer{display:flex;gap:.4rem;align-items:flex-end;padding:.55rem 0 .05rem;border-top:1px solid #514653}
+.meeting-chat-composer textarea{min-width:0;min-height:42px;max-height:120px;flex:1;resize:vertical;border:1px solid #65576a;border-radius:9px;background:#1e1a23;color:#fff;padding:.55rem;font:inherit;font-size:.74rem}
+.meeting-chat-composer .button{min-height:40px}
+.meeting-prejoin{width:min(900px,95%)!important;align-items:stretch!important}
+.meeting-prejoin-copy{flex:1;min-width:0}
+.meeting-device-row{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.35rem}
+.meeting-device-row label{display:grid;gap:.25rem;min-width:min(210px,100%);color:#dfd3df;font-size:.69rem;font-weight:700}
+.meeting-device-row select{max-width:100%;border:1px solid #65576a;border-radius:8px;background:#211d27;color:#fff;padding:.5rem;font:inherit;font-size:.72rem}
+.meeting-preview-video{display:block;width:min(260px,100%);aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#100e13;border:1px solid #625467;margin-top:.45rem}
+.meeting-preview-video[hidden]{display:none!important}
+.meeting-preview-status{min-height:1.2em}
+.meeting-prejoin-actions{display:flex;flex-direction:column;justify-content:center;gap:.5rem;min-width:190px}
+.meeting-more-tools{position:relative}
+.meeting-more-tools>summary{list-style:none;cursor:pointer;display:grid;place-items:center;min-width:58px;min-height:43px;padding:.5rem .7rem;border:1px solid #635765;border-radius:11px;background:#37303d;color:#fff;font-size:.72rem;font-weight:750}
+.meeting-more-tools>summary::-webkit-details-marker{display:none}
+.meeting-more-tools>div{position:absolute;right:0;bottom:calc(100% + 9px);display:grid;gap:.35rem;padding:.5rem;border:1px solid #635765;border-radius:12px;background:#211d27;box-shadow:0 12px 30px #0008;min-width:150px}
+.meeting-more-tools>div .button{width:100%;justify-content:flex-start}
+.meeting-page .live-call-media-tile.is-active-speaker{border:2px solid #d19b77;box-shadow:0 0 0 2px #d19b7730}
+.meeting-page .live-call-media-tile.is-focus{border-color:#d19b77}
+.meeting-page .live-call-error{max-height:24vh;overflow:auto}
+@media(max-width:760px){
+ .meeting-page .meeting-side-panel{top:62px;bottom:82px;padding:.55rem}
+ .meeting-prejoin-actions{width:100%;min-width:0}
+ .meeting-device-row{display:grid;grid-template-columns:1fr}
+ .meeting-device-row label{min-width:0}
+ .meeting-preview-video{width:100%;max-height:190px}
+ .meeting-chat-composer{align-items:stretch}
+ .meeting-chat-composer textarea{font-size:16px}
+ .meeting-more-tools>summary{min-width:50px;min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.meeting-side-tabs button,.meeting-more-tools>summary{transition:none!important}}
+
+.meeting-page .meeting-side-roster[hidden]{display:none!important}

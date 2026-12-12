@@ -1,4 +1,4 @@
-"""Static regression tests for KALYTRON 2.6.0 coding room.
+"""Static regression tests for KALYTRON 2.7.0 coding room.
 
 Run without importing Flask: python -m unittest tests.test_virtual_coding_lab
 """
@@ -82,7 +82,7 @@ class VirtualCodingLabContractTests(unittest.TestCase):
         self.assertNotIn("tutor_session_id", page)
 
     def test_version_and_documentation_exist(self):
-        self.assertEqual((ROOT / "VERSION.txt").read_text(encoding="utf-8").strip(), "2.6.0")
+        self.assertEqual((ROOT / "VERSION.txt").read_text(encoding="utf-8").strip(), "2.7.0")
         self.assertTrue((ROOT / "FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md").is_file())
         self.assertIn("Judge0", (ROOT / "FONCTION_ORDINATEUR_VIRTUEL_2.5.0.md").read_text(encoding="utf-8"))
 

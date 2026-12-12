@@ -10,7 +10,7 @@
       <div class="owner-command-meta"><span class="owner-live-pill"><i></i> SURVEILLANCE ACTIVE</span><span class="owner-db-pill"><i class="owner-db-dot"></i>{{ database_mode }}</span><span id="owner-command-updated">Synchronisation en cours…</span></div>
     </div>
     <div class="owner-command-hero-actions">
-      <a class="button primary" href="{{ url_for('owner_advanced_console') }}">Outils avancés <span>↗</span></a>
+      <a class="button primary" href="{{ url_for('class_sessions_page') }}">＋ Programmer une séance</a><a class="button secondary" href="{{ url_for('owner_advanced_console') }}">Outils avancés <span>↗</span></a>
       <a class="button secondary" href="{{ url_for('owner_bot_settings') }}">✦ Régler les bots</a>
       <form method="post" action="{{ url_for('backup_database') }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary" type="submit">⇩ Sauvegarder</button></form>
     </div>
@@ -33,7 +33,9 @@
 
   <section class="owner-command-section-block">
     <div class="owner-command-section-head"><div><span class="eyebrow">02 · PILOTAGE PAR DOMAINE</span><h2>Tout le campus, rangé par fonction</h2><p>Chaque module garde ses contrôles métier, mais les points d’entrée sont regroupés ici.</p></div></div>
-    <div class="owner-command-modules">
+    <details class="owner-module-collection">
+      <summary>Explorer les modules administratifs <span>Accès aux outils spécialisés</span></summary>
+      <div class="owner-command-modules">
       <a class="owner-module-card owner-module-red" href="{{ url_for('owner_governance') }}"><span class="owner-module-icon">⛨</span><span class="owner-module-text"><b>Gouvernance & sécurité</b><small>Bloquer un compte, geler un portefeuille, suspendre une transaction</small></span><span class="owner-module-arrow">↗</span></a><a class="owner-module-card owner-module-cyan" href="{{ url_for('owner_system_check') }}"><span class="owner-module-icon">⌁</span><span class="owner-module-text"><b>Diagnostic système</b><small>Contrôler les tables attendues par les sessions et la gestion commerciale</small></span><span class="owner-module-arrow">↗</span></a><a class="owner-module-card owner-module-blue" href="{{ url_for('owner_advanced_console') }}#inscriptions"><span class="owner-module-icon">♙</span><span class="owner-module-text"><b>Identités & permissions</b><small>Inscriptions, rôles, suspension, droits des administrateurs</small></span><span class="owner-module-arrow">↗</span></a>
       <a class="owner-module-card owner-module-green" href="{{ url_for('owner_commerce') }}"><span class="owner-module-icon">¤</span><span class="owner-module-text"><b>Finances & transactions</b><small>Paiements, preuves, accès aux cours, retraits et commissions</small></span><span class="owner-module-arrow">↗</span></a>
       <a class="owner-module-card owner-module-blue" href="{{ url_for('owner_operations') }}"><span class="owner-module-icon">▥</span><span class="owner-module-text"><b>Pilotage & rapports</b><small>Indicateurs, grand livre, exports contrôlés et santé du stockage</small></span><span class="owner-module-arrow">↗</span></a>
@@ -52,7 +54,8 @@
       <a class="owner-module-card owner-module-red" href="{{ url_for('owner_complaints') }}"><span class="owner-module-icon">☷</span><span class="owner-module-text"><b>Réclamations</b><small>Incidents, suivi des réponses et arbitrage</small></span><span class="owner-module-arrow">↗</span></a>
       <a class="owner-module-card owner-module-red" href="{{ url_for('owner_reset_campus') }}"><span class="owner-module-icon">⚠</span><span class="owner-module-text"><b>Réinitialiser le campus</b><small>Effacer les données de test en conservant le compte propriétaire et les paramètres</small></span><span class="owner-module-arrow">↗</span></a>
       <a class="owner-module-card owner-module-cyan" href="{{ url_for('bulk_tools') }}"><span class="owner-module-icon">☷</span><span class="owner-module-text"><b>Actions groupées</b><small>Traiter plusieurs comptes ou cours avec garde-fous</small></span><span class="owner-module-arrow">↗</span></a>
-    </div>
+      </div>
+    </details>
   </section>
 
   <section class="owner-command-lower-grid">

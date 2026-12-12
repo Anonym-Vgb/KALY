@@ -9,7 +9,7 @@ CSS = (ROOT / "static" / "style.css").read_text(encoding="utf-8")
 def test_screen_sharing_is_video_only_and_limited_in_tutor_ui():
     assert "getDisplayMedia" in SCRIPT
     assert "replaceTrack(track)" in SCRIPT
-    assert "live_call_context_type == 'tutor_session'" in PANEL
+    assert "live_call_context_type in ['tutor_session','workspace']" in PANEL
     assert "current_user.role in ['teacher','admin','owner']" in PANEL
 
 def test_shared_annotation_tools_and_text_are_present():
@@ -24,8 +24,8 @@ def test_shared_annotation_tools_and_text_are_present():
 def test_annotation_api_checks_joined_participation_and_share_permission():
     route = APP[APP.index("def live_call_annotations_api(call_id):"):APP.index("@app.route('/api/live-calls/<int:call_id>/leave'")]
     assert "participant['status'] != 'joined'" in route
-    assert "call['context_type'] != 'tutor_session'" in route
-    assert "g.user['role'] not in {'teacher', 'admin', 'owner'}" in route
+    assert "is_public_test_room = call['context_type'] == 'workspace' and int(call['context_id']) == 0" in route
+    assert "is_authorized_tutor_session = call['context_type'] == 'tutor_session' and g.user['role'] in {'teacher', 'admin', 'owner'}" in route
     assert "kind == 'text'" in route
     assert "kind in {'clear', 'undo', 'share_start', 'share_stop'}" in route
 

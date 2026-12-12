@@ -1,0 +1,40 @@
+/* KALYTRON 2.7 — navigation et parcours par tâches */
+:root{--kl-ink:#302337;--kl-plum:#4b314b;--kl-clay:#b8553f;--kl-sage:#527763;--kl-paper:#f7f3ec;--kl-line:#e6ded4}
+#main-nav{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap}
+#main-nav>a{font-size:.82rem;font-weight:650;text-decoration:none;padding:.52rem .68rem;border-radius:10px;white-space:nowrap}
+#main-nav .nav-primary-task{background:var(--kl-plum);color:#fff;border:1px solid var(--kl-plum);padding:.6rem .9rem}
+#main-nav .nav-primary-task:hover{background:#63435e;color:#fff}
+#main-nav .nav-notifications{border:1px solid var(--line);background:var(--surface);}
+#main-nav .nav-count{margin-left:.32rem}
+.sidebar-nav-organized{display:flex;flex-direction:column;gap:.26rem;padding:.5rem .6rem 1.25rem}
+.sidebar-nav-organized>.sidebar-link{margin:.05rem 0}
+.sidebar-group{border:1px solid transparent;border-radius:12px;overflow:hidden}
+.sidebar-group[open]{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--kl-paper));border-color:var(--line,#e5ddd2)}
+.sidebar-group>summary{list-style:none;display:flex;align-items:center;gap:.65rem;min-height:42px;padding:.65rem .8rem;border-radius:10px;cursor:pointer;color:var(--text,#302337);font-size:.84rem;font-weight:720}
+.sidebar-group>summary::-webkit-details-marker{display:none}
+.sidebar-group>summary>span:first-child{width:1.15rem;text-align:center;color:var(--kl-clay);font-size:1rem}
+.sidebar-group>summary:after{content:'⌄';margin-left:auto;color:var(--muted);transition:transform .18s ease}
+.sidebar-group[open]>summary:after{transform:rotate(180deg)}
+.sidebar-group>summary:hover,.sidebar-group>summary:focus-visible{background:var(--surface-hover,#eee7df);outline:none}
+.sidebar-group>.sidebar-link{display:flex;align-items:center;min-height:35px;margin:0 .45rem .25rem 2.35rem;padding:.48rem .65rem;border-radius:8px;color:var(--muted,#675e69);font-size:.77rem;font-weight:580;text-decoration:none}
+.sidebar-group>.sidebar-link:hover,.sidebar-group>.sidebar-link:focus-visible{background:var(--surface-hover,#eee7df);color:var(--text);outline:none}
+.sidebar-group>.sidebar-link-emphasis{margin-top:.1rem;background:#efe3e3;color:#6b3546;font-weight:760}
+.sidebar-group>.sidebar-link-emphasis:hover{background:#e8d6d6}
+.sidebar-group .sidebar-count{margin-left:auto}
+.sidebar-nav-organized .sidebar-link.active{background:var(--surface-hover,#eee7df);color:var(--kl-plum);font-weight:760}
+.sidebar-account{margin-bottom:.55rem}
+@media(max-width:980px){#main-nav{gap:.2rem}#main-nav>a{font-size:.74rem;padding:.45rem .5rem}}
+@media(max-width:760px){#main-nav{width:100%;order:3;justify-content:space-between;overflow:auto;padding:.25rem .2rem .45rem;scrollbar-width:none}#main-nav>a{flex:0 0 auto;font-size:.72rem}.sidebar-nav-organized{gap:.15rem}.sidebar-group>summary{min-height:44px}}
+@media(prefers-color-scheme:dark){.sidebar-group>.sidebar-link-emphasis{background:#4a343f;color:#f5dfe5}.sidebar-group>.sidebar-link-emphasis:hover{background:#59404b}}
+
+
+/* Secondary administration groups — avoid an unbroken wall of links. */
+.sidebar-subgroup{margin:.1rem .3rem .35rem 1.95rem;border-left:2px solid var(--line,#e5ddd2);padding-left:.45rem}
+.sidebar-subgroup>summary{list-style:none;display:flex;align-items:center;min-height:34px;padding:.35rem .55rem;border-radius:8px;color:var(--muted,#675e69);font-size:.72rem;font-weight:750;cursor:pointer}
+.sidebar-subgroup>summary::-webkit-details-marker{display:none}
+.sidebar-subgroup>summary:after{content:'+';margin-left:auto;color:var(--kl-clay)}
+.sidebar-subgroup[open]>summary:after{content:'−'}
+.sidebar-subgroup>summary:hover,.sidebar-subgroup>summary:focus-visible{background:var(--surface-hover,#eee7df);outline:none}
+.sidebar-group>.sidebar-subgroup>.sidebar-link{display:flex;align-items:center;min-height:31px;margin:0 0 .15rem;padding:.4rem .6rem;border-radius:7px;color:var(--muted,#675e69);font-size:.72rem;text-decoration:none}
+.sidebar-group>.sidebar-subgroup>.sidebar-link:hover,.sidebar-group>.sidebar-subgroup>.sidebar-link:focus-visible{background:var(--surface-hover,#eee7df);color:var(--text);outline:none}
+@media(max-width:760px){.sidebar-subgroup{margin-left:1.25rem}.sidebar-subgroup>summary{min-height:40px}}

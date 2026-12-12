@@ -1,6 +1,16 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.6.0.**
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.7.0.**
+
+## 2.7.0 — Organisation du campus et programmation des séances
+
+La navigation met désormais l’action principale au premier plan : les tuteurs et le propriétaire disposent d’un accès direct « Programmer une séance » depuis l’en-tête, le menu Réunions & salles, leur tableau de bord et l’espace de tutorat. Les élèves retrouvent « Mes invitations ». La programmation crée une salle de cours, envoie un message privé à chaque élève sélectionné avec un lien d’accès et crée une notification. Aucun jeton ni contrat commercial n’est créé par cette action. La page de programmation précise le fuseau horaire du Burkina Faso (UTC), propose la recherche des élèves, la sélection visible et un compteur d’invitations.
+
+La salle de session test est nommée de façon cohérente dans tous les menus et raccourcis. Le menu propriétaire conserve les modules avancés dans des sous-groupes afin de réduire la densité de navigation. Les zones commerciales sont repérées par des ancres de section. Les appels restent séparés dans une page de réunion dédiée et le chat de réunion est accessible dans un panneau latéral.
+
+Cette version ne modifie pas les secrets Render et ne nécessite aucune nouvelle variable d’environnement. Les tables de programmation de séances existaient déjà ; aucun effacement ni migration destructive n’est requis. Les photos restent stockées en JPEG normalisé dans la base de données : une migration vers un stockage objet reste une amélioration d’échelle future. L’application conserve encore un grand `app.py` ; le découpage architectural complet est à planifier séparément après une couverture de tests d’intégration suffisante.
+
+Consulte `RAPPORT_KALYTRON_2.7.0.md` pour les parcours, les limites et la procédure de déploiement.
 
 ## 2.6.0 — Navigation, profils et salles de réunion
 

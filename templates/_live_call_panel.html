@@ -8,6 +8,7 @@
   data-response-url-template="{{ url_for('live_call_respond_api', call_id=999999) }}"
   data-leave-url-template="{{ url_for('live_call_leave_api', call_id=999999) }}"
   data-annotations-url-template="{{ url_for('live_call_annotations_api', call_id=999999) }}"
+  data-meeting-chat-url-template="{{ url_for('live_call_chat_api', call_id=999999) }}"
   data-meeting-url-template="{{ url_for('meeting_room', call_id=999999) }}"
   data-meeting-page="{{ 'true' if meeting_page|default(false) else 'false' }}"
   data-meeting-return-url="{{ context_return_url|default(url_for('session_test_room')) }}"
@@ -45,11 +46,32 @@
   </div>
   <div class="live-call-live" data-live-call-live hidden>
     <div class="live-call-callbar"><div><strong data-live-call-state>En attente des participants…</strong><span data-live-call-duration>00:00</span></div>
-      <div class="actions">{% if not meeting_page|default(false) %}<button class="button secondary small" type="button" data-live-call-resume hidden>Reprendre l’appel</button>{% endif %}{% if meeting_page|default(false) %}<button class="button secondary small" type="button" data-meeting-participants>Participants</button><button class="button secondary small" type="button" data-meeting-layout-toggle>Vue mosaïque</button><button class="button secondary small" type="button" data-meeting-chat-open>Chat</button>{% endif %}<button class="button secondary small" type="button" data-live-call-mute disabled>🎙 Micro</button><button class="button secondary small" type="button" data-live-call-camera disabled hidden>📷 Caméra</button>{% if live_call_context_type in ['direct','community'] or (live_call_context_type == 'workspace' and live_call_context_id == 0) or (live_call_context_type in ['tutor_session','workspace'] and current_user.role in ['teacher','admin','owner']) %}<button class="button primary small" type="button" data-live-call-screen disabled>▣ Partager</button>{% endif %}<button class="button secondary small" type="button" data-live-call-annotate disabled>✎ Annoter</button><button class="button secondary small" type="button" data-live-call-undo disabled>↶ Annuler</button><button class="button secondary small" type="button" data-live-call-clear disabled>Effacer les annotations</button><button class="button danger-button small" type="button" data-live-call-end disabled>☎ Quitter</button></div>
+      <div class="actions">
+        {% if not meeting_page|default(false) %}<button class="button secondary small" type="button" data-live-call-resume hidden>Reprendre l’appel</button>{% endif %}
+        {% if meeting_page|default(false) %}<button class="button secondary small" type="button" data-meeting-participants>Participants</button><button class="button secondary small" type="button" data-meeting-layout-toggle>Galerie</button><button class="button secondary small" type="button" data-meeting-chat-open>Chat</button>{% endif %}
+        <button class="button secondary small" type="button" data-live-call-mute disabled>🎙 Micro</button>
+        <button class="button secondary small" type="button" data-live-call-camera disabled hidden>📷 Caméra</button>
+        {% if live_call_context_type in ['direct','community'] or (live_call_context_type == 'workspace' and live_call_context_id == 0) or (live_call_context_type in ['tutor_session','workspace'] and current_user.role in ['teacher','admin','owner']) %}<button class="button primary small" type="button" data-live-call-screen disabled>▣ Partager</button>{% endif %}
+        {% if meeting_page|default(false) %}<details class="meeting-more-tools"><summary>Plus</summary><div><button class="button secondary small" type="button" data-live-call-annotate disabled>✎ Annoter</button><button class="button secondary small" type="button" data-live-call-undo disabled>↶ Annuler</button><button class="button secondary small" type="button" data-live-call-clear disabled>Effacer</button></div></details>{% else %}<button class="button secondary small" type="button" data-live-call-annotate disabled>✎ Annoter</button><button class="button secondary small" type="button" data-live-call-undo disabled>↶ Annuler</button><button class="button secondary small" type="button" data-live-call-clear disabled>Effacer les annotations</button>{% endif %}
+        <button class="button danger-button small" type="button" data-live-call-end disabled>☎ Quitter</button>
+      </div>
     </div>
     <div class="live-call-roster" data-live-call-roster aria-live="polite"></div>
-    {% if meeting_page|default(false) %}<aside class="meeting-side-panel" data-meeting-side-panel hidden aria-label="Participants à la réunion"><header><strong>Dans cette réunion</strong><button type="button" data-meeting-side-close aria-label="Fermer le panneau">×</button></header><div class="meeting-side-roster" data-meeting-side-roster></div></aside>{% endif %}
-    {% if meeting_page|default(false) %}<section class="meeting-prejoin" data-meeting-prejoin><div><span class="eyebrow">AVANT DE REJOINDRE</span><strong>Prépare ton micro et ta caméra</strong><p>Tu peux rejoindre en audio ou vidéo. Le navigateur demandera l’autorisation d’utiliser tes appareils.</p></div><button class="meeting-join-button" type="button" data-live-call-resume>Activer micro et caméra</button></section>{% endif %}
+    {% if meeting_page|default(false) %}
+    <aside class="meeting-side-panel" data-meeting-side-panel hidden aria-label="Panneau de réunion">
+      <header><strong data-meeting-panel-title>Dans cette réunion</strong><button type="button" data-meeting-side-close aria-label="Fermer le panneau">×</button></header>
+      <div class="meeting-side-tabs" role="tablist" aria-label="Panneaux de réunion"><button type="button" data-meeting-tab="participants" aria-selected="true">Participants</button><button type="button" data-meeting-tab="chat" aria-selected="false">Chat</button></div>
+      <div class="meeting-side-roster" data-meeting-side-roster data-meeting-pane="participants"></div>
+      <section class="meeting-chat-pane" data-meeting-pane="chat" hidden aria-label="Discussion de la réunion"><div class="meeting-chat-list" data-meeting-chat-list aria-live="polite" role="log"><p class="muted">Les messages de la réunion apparaîtront ici.</p></div><form class="meeting-chat-composer" data-meeting-chat-form><label class="sr-only" for="meeting-chat-message">Message à envoyer</label><textarea id="meeting-chat-message" data-meeting-chat-input rows="2" maxlength="2000" placeholder="Écrire un message…" required></textarea><button class="button primary small" type="submit">Envoyer</button></form></section>
+    </aside>
+    <section class="meeting-prejoin" data-meeting-prejoin>
+      <div class="meeting-prejoin-copy"><span class="eyebrow">AVANT DE REJOINDRE</span><strong>Vérifie ton matériel</strong><p>Choisis ton micro et ta caméra, vérifie l’aperçu, puis rejoins la séance.</p>
+        <div class="meeting-device-row"><label>Microphone<select data-meeting-audio-input aria-label="Choisir le microphone"><option value="">Micro par défaut</option></select></label><label data-meeting-camera-field>Caméra<select data-meeting-video-input aria-label="Choisir la caméra"><option value="">Caméra par défaut</option></select></label></div>
+        <video class="meeting-preview-video" data-meeting-preview-video autoplay muted playsinline hidden></video><p class="meeting-preview-status" data-meeting-preview-status role="status">Aucun appareil activé pour le moment.</p>
+      </div>
+      <div class="meeting-prejoin-actions"><button class="button secondary" type="button" data-meeting-preview-start>Tester micro et caméra</button><button class="meeting-join-button" type="button" data-live-call-resume>Rejoindre la réunion</button></div>
+    </section>
+    {% endif %}
     <div class="live-class-tools" data-live-class-tools>
       <label>Outil <select data-live-call-tool aria-label="Outil d’annotation"><option value="pen">Stylo libre</option><option value="marker">Surligneur</option><option value="line">Ligne droite</option><option value="arrow">Flèche</option><option value="eraser">Gomme</option><option value="text">Texte</option></select></label>
       <label>Couleur <input type="color" data-live-call-color value="#e63946" aria-label="Couleur du stylo"></label>

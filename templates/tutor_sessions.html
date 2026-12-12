@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-heading">
   <div><span class="eyebrow">SUIVI DES ENGAGEMENTS</span><h1>Sessions de tutorat</h1><p class="muted">Chaque séance dispose d’un salon privé et d’un suivi pédagogique. À l’heure prévue, le salon se ferme automatiquement, puis chacun répond séparément aux questions Oui/Non. Les jetons restent en caisse jusqu’à la décision du propriétaire.</p></div>
-  {% if commercial_mode %}<a class="button secondary" href="{{ url_for('marketplace') }}">Retour aux offres</a>{% endif %}
+  <div class="actions session-page-actions"><a class="button primary" href="{{ url_for('class_sessions_page') }}">＋ Programmer une séance visio</a>{% if commercial_mode %}<a class="button secondary" href="{{ url_for('marketplace') }}">Retour aux offres</a>{% endif %}</div>
 </div>
 {% for s in sessions %}
 <article class="course-card session-card" id="session-{{ s.id }}">

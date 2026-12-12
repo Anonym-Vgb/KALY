@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Séances programmées — KALYTRON Learning{% endblock %}
+{% block content %}
+<section class="class-sessions-page">
+  <header class="class-sessions-hero">
+    <div>
+      <span class="eyebrow">RÉUNIONS DE COURS</span>
+      <h1>{% if can_schedule %}Programmer une séance{% else %}Mes invitations aux séances{% endif %}</h1>
+      <p>{% if can_schedule %}Prépare une salle, choisis les élèves et envoie les invitations. Ils recevront un message privé avec un lien direct pour rejoindre la visio.{% else %}Retrouve ici les séances auxquelles ton tuteur ou le propriétaire t’a invité. Le lien de la salle est aussi envoyé dans tes messages privés.{% endif %}</p>
+    </div>
+    <a class="class-session-demo-link" href="{{ url_for('session_test_room') }}"><span aria-hidden="true">◉</span><span><b>Essayer la salle de session test</b><small>Tester micro, caméra, partage et programmation sans paiement</small></span><span aria-hidden="true">↗</span></a>
+  </header>
+
+  {% if can_schedule %}
+  <div class="class-session-layout">
+    <section class="panel class-session-form-panel">
+      <div class="class-session-section-head"><span class="class-session-step">01</span><div><h2>Les détails du cours</h2><p>Une programmation simple, sans passer par le marché du tutorat.</p></div></div>
+      <form method="post" action="{{ url_for('class_sessions_page') }}" class="class-session-form">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <label>Titre de la séance<input name="title" maxlength="140" minlength="4" required placeholder="Ex. Révision des fonctions en C"></label>
+        <label>Matière<input name="subject" maxlength="100" minlength="2" required placeholder="Ex. Algorithmique et programmation"></label>
+        <label>Ce que vous allez travailler <span class="optional-label">Facultatif</span><textarea name="description" rows="3" maxlength="1500" placeholder="Notions, exercices, objectifs à atteindre…"></textarea></label>
+        <div class="class-session-form-row">
+          <label>Date et heure (heure du Burkina Faso)<input type="datetime-local" name="scheduled_at" value="{{ default_scheduled_at }}" required><small>Heure locale du Burkina Faso. Les invitations indiquent la même heure.</small></label>
+          <label>Durée<select name="duration_minutes">{% for minutes in [30,45,60,90,120,180] %}<option value="{{ minutes }}" {% if minutes==60 %}selected{% endif %}>{{ minutes }} minutes</option>{% endfor %}</select></label>
+        </div>
+        <div class="class-session-section-head invite-head"><span class="class-session-step">02</span><div><h2>Inviter les élèves</h2><p>Chaque élève reçoit un message privé et une notification avec le bouton pour rejoindre.</p></div></div>
+        <div class="class-session-invite-toolbar"><div class="class-session-invite-search"><label for="class-session-student-search">Rechercher un élève</label><input id="class-session-student-search" type="search" placeholder="Nom ou identifiant…" autocomplete="off"></div><div class="class-session-invite-actions"><button type="button" class="button secondary small" id="class-session-select-visible">Tout sélectionner</button><button type="button" class="button secondary small" id="class-session-clear-selection">Tout effacer</button></div></div>
+        <p class="class-session-selection-count" id="class-session-selection-count" aria-live="polite">0 élève sélectionné · 30 maximum</p>
+        <div class="class-session-student-list" id="class-session-student-list">
+          {% for person in candidates %}
+          <label class="class-session-student" data-search="{{ (person.display_name ~ ' ' ~ person.username)|lower }}">
+            <input type="checkbox" name="invite_user_ids" value="{{ person.id }}">
+            {% if person.has_profile_photo %}<img class="class-session-student-avatar" src="{{ url_for('profile_photo',user_id=person.id) }}" alt="" loading="lazy">{% else %}<span class="class-session-student-avatar">{{ person.display_name[:1]|upper }}</span>{% endif %}
+            <span class="class-session-student-copy"><b>{{ person.display_name }}{% if person.is_verified %} <span class="owner-verified-badge" title="Profil vérifié">✓</span>{% endif %}</b><small>@{{ person.username }}</small></span>
+            <span class="class-session-check" aria-hidden="true">✓</span>
+          </label>
+          {% else %}<p class="muted">Aucun compte étudiant approuvé à inviter pour le moment.</p>{% endfor %}
+        </div>
+        <div class="class-session-form-footer"><p><b>Aucun paiement ici.</b> Programmer une séance ne débite aucun jeton et ne crée pas de contrat commercial.</p><button class="button primary" type="submit">Programmer et envoyer les invitations <span aria-hidden="true">↗</span></button></div>
+      </form>
+    </section>
+    <aside class="class-session-side-notes">
+      <article class="class-session-note-card"><span class="eyebrow">FONCTIONNEMENT</span><h3>Simple pour toi et tes élèves</h3><ol><li>Tu programmes la date et choisis tes élèves.</li><li>Ils reçoivent un message privé et une notification.</li><li>À l'heure prévue, tu ouvres la salle et démarres l'appel.</li><li>Les élèves cliquent sur leur invitation pour entrer.</li></ol></article>
+      <article class="class-session-note-card subtle"><span class="eyebrow">ACCÈS À LA SALLE</span><p>Le tuteur peut entrer 30 minutes avant le début. Les élèves peuvent entrer 10 minutes avant. La salle est fermée après la séance.</p></article>
+    </aside>
+  </div>
+  {% endif %}
+
+  <section class="class-session-list-section" id="mes-seances">
+    <div class="class-session-list-heading"><div><span class="eyebrow">PLANNING</span><h2>{% if can_schedule %}Séances que tu organises{% else %}Mes invitations{% endif %}</h2></div><span class="class-session-count">{{ class_sessions|length }}</span></div>
+    <div class="class-session-cards">
+      {% for item in class_sessions %}
+      <article class="class-session-card {% if item.status=='live' %}is-live{% endif %}" id="class-session-{{ item.id }}">
+        <div class="class-session-date"><b>{{ item.scheduled_at[8:10] }}</b><span>{{ item.scheduled_at[5:7] }}/{{ item.scheduled_at[:4] }}</span></div>
+        <div class="class-session-card-main">
+          <div class="class-session-card-meta"><span class="class-session-status status-{{ item.status }}">{{ {'scheduled':'Programmée','live':'En direct','completed':'Terminée','cancelled':'Annulée'}.get(item.status,item.status) }}</span><span>{{ item.scheduled_at[11:16] }} UTC · {{ item.duration_minutes }} min</span></div>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.subject }}{% if not can_schedule %} · Organisée par {{ item.host_name }}{% endif %}</p>
+          {% if item.description %}<p class="class-session-card-description">{{ item.description }}</p>{% endif %}
+          <div class="class-session-card-footer"><span>{{ item.invite_count or 0 }} invité(s) · {{ item.joined_count or 0 }} présent(s)</span>{% if can_schedule %}<span>Code privé : {{ item.access_code or '—' }}</span>{% else %}<span>{{ 'Invitation reçue' if item.my_invite_status=='invited' else 'Participant' }}</span>{% endif %}</div>
+        </div>
+        <div class="class-session-card-actions">
+          {% if item.status in ['scheduled','live'] %}
+            <a class="button primary small" href="{{ url_for('class_session_join',session_id=item.id) }}">{{ 'Ouvrir la salle' if can_schedule else 'Rejoindre la séance' }}</a>
+            {% if can_schedule and (current_user.id==item.created_by or current_user.role=='owner') %}<form method="post" action="{{ url_for('class_session_cancel',session_id=item.id) }}" onsubmit="return confirm('Annuler cette séance et prévenir les élèves invités ?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="button secondary small" type="submit">Annuler</button></form>{% endif %}
+          {% else %}<span class="muted">Aucune action</span>{% endif %}
+        </div>
+      </article>
+      {% else %}
+      <div class="class-session-empty"><span aria-hidden="true">▦</span><h3>{% if can_schedule %}Aucune séance programmée{% else %}Aucune invitation pour le moment{% endif %}</h3><p>{% if can_schedule %}Utilise le formulaire ci-dessus pour créer ta première séance et inviter tes élèves.{% else %}Quand un tuteur ou le propriétaire t'invitera, la séance apparaîtra ici et dans tes messages privés.{% endif %}</p></div>
+      {% endfor %}
+    </div>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(()=>{
+ const search=document.getElementById('class-session-student-search');
+ const list=document.getElementById('class-session-student-list');
+ const count=document.getElementById('class-session-selection-count');
+ const selectVisible=document.getElementById('class-session-select-visible');
+ const clearSelection=document.getElementById('class-session-clear-selection');
+ const checks=()=>Array.from(list?.querySelectorAll('input[name="invite_user_ids"]')||[]);
+ const updateCount=()=>{const selected=checks().filter(item=>item.checked).length;if(count)count.textContent=`${selected} élève${selected>1?'s':''} sélectionné${selected>1?'s':''} · 30 maximum`;if(selectVisible)selectVisible.disabled=selected>=30;};
+ search?.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase('fr-FR');list?.querySelectorAll('[data-search]').forEach(row=>{row.hidden=!!q&&!row.dataset.search.includes(q);});});
+ checks().forEach(box=>box.addEventListener('change',()=>{const selected=checks().filter(item=>item.checked);if(selected.length>30){box.checked=false;window.vcToast?.('Tu peux inviter au maximum 30 élèves par séance.','warning');}updateCount();}));
+ selectVisible?.addEventListener('click',()=>{let remaining=30-checks().filter(item=>item.checked).length;for(const row of list?.querySelectorAll('[data-search]:not([hidden])')||[]){const input=row.querySelector('input[name="invite_user_ids"]');if(input&&!input.checked&&remaining>0){input.checked=true;remaining--;}}updateCount();if(remaining===0)window.vcToast?.('Limite de 30 élèves atteinte.','info');});
+ clearSelection?.addEventListener('click',()=>{checks().forEach(item=>item.checked=false);updateCount();});
+ updateCount();
+})();
+</script>
+{% endblock %}

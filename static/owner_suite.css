@@ -299,3 +299,25 @@ body.owner-suite-theme .campus-assistant-panel footer span{color:var(--teal)}
   body.owner-suite-theme .owner-command-hero-actions form{grid-column:auto}
 }
 @media(prefers-reduced-motion:reduce){body.owner-suite-theme *,body.owner-suite-theme *:before,body.owner-suite-theme *:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* 2.7 information hierarchy — owner tools are available on demand, not a button wall. */
+body.owner-suite-theme .owner-command-hero-actions{display:flex;flex-wrap:wrap;align-items:center}
+body.owner-suite-theme .owner-command-hero-actions .button{font-size:.76rem;white-space:nowrap}
+body.owner-suite-theme .owner-command-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.owner-module-collection{border:1px solid var(--line,#e7dedb);border-radius:13px;background:var(--white,#fffdfa);overflow:hidden}
+.owner-module-collection>summary{display:flex;align-items:center;gap:.65rem;padding:.9rem 1rem;cursor:pointer;list-style:none;color:var(--ink,#302330);font-size:.84rem;font-weight:800}
+.owner-module-collection>summary::-webkit-details-marker{display:none}
+.owner-module-collection>summary:after{content:'＋';margin-left:auto;color:var(--red,#b94f3d)}
+.owner-module-collection[open]>summary:after{content:'−'}
+.owner-module-collection>summary span{color:var(--muted,#756a72);font-size:.7rem;font-weight:500}
+.owner-module-collection .owner-command-modules{padding:0 12px 12px}
+body.owner-suite-theme .owner-command-modules{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+body.owner-suite-theme .owner-module-card{min-height:74px;padding:11px;border-radius:10px;box-shadow:none}
+body.owner-suite-theme .owner-module-text small{line-height:1.45}
+.commerce-section-nav{position:sticky;top:0;z-index:12;display:flex;gap:.4rem;flex-wrap:wrap;padding:.55rem;margin:.7rem 0 1rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 4px 14px rgba(50,35,48,.045)}
+.commerce-section-nav a{padding:.48rem .72rem;border-radius:8px;color:var(--muted);text-decoration:none;font-size:.74rem;font-weight:750}
+.commerce-section-nav a:hover,.commerce-section-nav a:focus-visible{background:#f4e9e5;color:var(--red);outline:none}
+#commerce-settings,#paiements,#retraits,#acces-cours,#sessions{scroll-margin-top:76px}
+@media(max-width:980px){body.owner-suite-theme .owner-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))}body.owner-suite-theme .owner-command-modules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){body.owner-suite-theme .owner-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-module-collection>summary{align-items:flex-start;flex-direction:column}.owner-module-collection>summary:after{position:absolute;right:1rem}.owner-module-collection>summary span{font-size:.67rem}.commerce-section-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.commerce-section-nav a{text-align:center;background:#f7f1ed}}

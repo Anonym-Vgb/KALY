@@ -16,6 +16,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from urllib.parse import urlparse, parse_qs, urlencode, urlsplit, urlunsplit
 from database import connect_database, using_postgres
 from owner_security_utils import (generate_totp_secret, verify_totp, generate_recovery_codes, consume_recovery_code, otpauth_uri, protect_totp_secret, reveal_totp_secret, encrypt_owner_payload, decrypt_owner_payload)
+from class_session_service import parse_class_schedule, normalize_class_invite_ids, validate_class_duration
 
 BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('VAGABOND_DATA_DIR', BASE / 'data')); DATA.mkdir(parents=True, exist_ok=True)
@@ -559,6 +560,16 @@ def init_db():
       id INTEGER PRIMARY KEY, workspace_id INTEGER NOT NULL REFERENCES tutor_workspaces(id) ON DELETE CASCADE,
       uploader_id INTEGER NOT NULL REFERENCES users(id), original_name TEXT NOT NULL, stored_name TEXT NOT NULL,
       description TEXT DEFAULT '', created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS class_sessions(
+      id INTEGER PRIMARY KEY,
+      workspace_id INTEGER REFERENCES tutor_workspaces(id) ON DELETE SET NULL,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+      scheduled_at TEXT NOT NULL, duration_minutes INTEGER NOT NULL DEFAULT 60 CHECK(duration_minutes BETWEEN 15 AND 180),
+      status TEXT NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled','live','completed','cancelled')),
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_class_sessions_date ON class_sessions(status,scheduled_at);
+    CREATE INDEX IF NOT EXISTS idx_class_sessions_creator ON class_sessions(created_by,status,scheduled_at);
     CREATE TABLE IF NOT EXISTS group_messages(
       id INTEGER PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES groups_table(id) ON DELETE CASCADE,
       sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -840,6 +851,11 @@ def init_db():
       annotation_type TEXT NOT NULL CHECK(annotation_type IN ('stroke','text','undo','clear','share_start','share_stop')),
       payload_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_live_call_annotations_target ON live_call_annotations(call_id,id);
+    CREATE TABLE IF NOT EXISTS live_call_chat_messages(
+      id INTEGER PRIMARY KEY, call_id INTEGER NOT NULL REFERENCES live_calls(id) ON DELETE CASCADE,
+      sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      message TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_live_call_chat_target ON live_call_chat_messages(call_id,id);
     CREATE TABLE IF NOT EXISTS live_call_supervision(
       id INTEGER PRIMARY KEY, call_id INTEGER NOT NULL REFERENCES live_calls(id) ON DELETE CASCADE,
       supervisor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1688,13 +1704,18 @@ def activate_login_session(user_id):
 
 
 def chat_user_color(user_id):
-    # Stable, high-contrast colors: the same user keeps the same accent after reload.
-    palette = ('#8A3D58', '#245C78', '#6A4D91', '#286A55', '#86511F', '#3F5C9A', '#8B4937', '#496A70')
+    # Stable expanded palette. Colour is only an accent; names and avatars remain cues.
+    palette = ('#7b354d', '#245c78', '#6b4d91', '#286a55', '#86511f', '#405d9a', '#8b4937', '#496a70',
+               '#8d4565', '#315f4b', '#6b536f', '#9a553e', '#315c83', '#6d6334', '#6b3e32', '#346c72',
+               '#8a4f79', '#3f6647', '#6e597f', '#a05d35', '#355a6d', '#79534a', '#4f637e', '#6a5b35',
+               '#8b3f4a', '#2f715e', '#5c4b8a', '#875f28', '#3d6a80', '#7b4b5b', '#4f6f43', '#9a624e')
     try:
         uid = int(user_id)
     except (TypeError, ValueError):
         uid = 0
-    return palette[abs(uid * 2654435761) % len(palette)]
+    hashed = ((uid & 0xFFFFFFFF) * 2654435761) & 0xFFFFFFFF
+    return palette[hashed % len(palette)]
+
 
 app.jinja_env.globals['chat_user_color'] = chat_user_color
 app.jinja_env.globals['csrf_token'] = csrf_token
@@ -7272,13 +7293,43 @@ def _delete_workspace(c, workspace, reason='Le tuteur a quitté le salon.'):
     c.execute('DELETE FROM tutor_workspaces WHERE id=?',(workspace['id'],))
     log_action('workspace_auto_deleted','tutor_workspace',workspace['id'],reason[:300])
 
+def _complete_expired_class_sessions(c):
+    """Close scheduled classes after their planned end plus a short grace period."""
+    current = datetime.now(timezone.utc)
+    rows = c.execute("""SELECT cs.id,cs.workspace_id,cs.title,cs.scheduled_at,cs.duration_minutes
+        FROM class_sessions cs WHERE cs.status IN ('scheduled','live')""").fetchall()
+    completed = 0
+    for row in rows:
+        starts = utc_datetime(row['scheduled_at'])
+        if not starts:
+            continue
+        deadline = starts + timedelta(minutes=int(row['duration_minutes'] or 60) + 30)
+        if current >= deadline:
+            stamp = now()
+            c.execute("UPDATE class_sessions SET status='completed',updated_at=? WHERE id=? AND status IN ('scheduled','live')", (stamp,row['id']))
+            if row['workspace_id']:
+                c.execute("UPDATE tutor_workspaces SET status='closed',closed_at=? WHERE id=? AND status='active'", (stamp,row['workspace_id']))
+            recipients = c.execute("SELECT user_id FROM tutor_workspace_members WHERE workspace_id=? AND status<>'left'", (row['workspace_id'],)).fetchall() if row['workspace_id'] else []
+            for recipient in recipients:
+                create_notification(c, recipient['user_id'], 'class_session_completed', 'Séance terminée',
+                    f"La séance « {row['title']} » est arrivée à son terme.", url_for('class_sessions_page'),
+                    f"class-session-completed:{row['id']}:{recipient['user_id']}")
+            completed += 1
+    if completed:
+        c.commit()
+    return completed
+
+
 def cleanup_expired_workspaces(c):
+    _complete_expired_class_sessions(c)
     cutoff=(datetime.now(timezone.utc)-timedelta(seconds=150)).isoformat(timespec='seconds')
-    stale=list(c.execute("SELECT * FROM tutor_workspaces WHERE status='active' AND tutor_seen_at<?",(cutoff,)).fetchall())
+    planned_filter = "NOT EXISTS (SELECT 1 FROM class_sessions cs WHERE cs.workspace_id=tutor_workspaces.id AND cs.status IN ('scheduled','live'))"
+    stale=list(c.execute(f"SELECT * FROM tutor_workspaces WHERE status='active' AND tutor_seen_at<? AND {planned_filter}",(cutoff,)).fetchall())
     ended=c.execute("""SELECT w.* FROM tutor_workspaces w JOIN tutor_sessions s ON s.id=w.tutor_session_id
         WHERE w.status='active' AND w.tutor_session_id IS NOT NULL
         AND (s.status<>'in_progress' OR s.pedagogical_stage<>'live')""").fetchall()
-    legacy=c.execute("SELECT * FROM tutor_workspaces WHERE status='active' AND tutor_session_id IS NULL").fetchall()
+    legacy=c.execute("""SELECT w.* FROM tutor_workspaces w WHERE w.status='active' AND w.tutor_session_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM class_sessions cs WHERE cs.workspace_id=w.id AND cs.status IN ('scheduled','live'))""").fetchall()
     seen={int(row['id']) for row in stale}
     for row in list(ended)+list(legacy):
         if int(row['id']) not in seen: stale.append(row); seen.add(int(row['id']))
@@ -7300,9 +7351,20 @@ def workspaces_page():
     c=get_db(); cleanup_expired_workspaces(c)
     role=g.user['role']; eligible_sessions=[]
     if role in ('teacher','owner','admin'):
-        active=c.execute("SELECT w.*,u.display_name AS tutor_name,(SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=w.id AND m.status<>'left') AS member_count FROM tutor_workspaces w JOIN users u ON u.id=w.tutor_id WHERE w.status='active' AND (w.tutor_id=? OR ? IN ('owner','admin')) ORDER BY w.created_at DESC",(g.user['id'],role)).fetchall()
+        active=c.execute("""SELECT w.*,u.display_name AS tutor_name,
+            (SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=w.id AND m.status<>'left') AS member_count
+            FROM tutor_workspaces w JOIN users u ON u.id=w.tutor_id
+            WHERE w.status='active' AND (w.tutor_id=? OR ? IN ('owner','admin'))
+            AND NOT EXISTS(SELECT 1 FROM class_sessions cs WHERE cs.workspace_id=w.id AND cs.status IN ('scheduled','live'))
+            ORDER BY w.created_at DESC""",(g.user['id'],role)).fetchall()
     else:
-        active=c.execute("SELECT w.*,u.display_name AS tutor_name,(SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=w.id AND m.status<>'left') AS member_count FROM tutor_workspaces w JOIN users u ON u.id=w.tutor_id JOIN tutor_workspace_members m ON m.workspace_id=w.id WHERE w.status='active' AND m.user_id=? AND m.status<>'left' ORDER BY w.created_at DESC",(g.user['id'],)).fetchall()
+        active=c.execute("""SELECT w.*,u.display_name AS tutor_name,
+            (SELECT COUNT(*) FROM tutor_workspace_members m2 WHERE m2.workspace_id=w.id AND m2.status<>'left') AS member_count
+            FROM tutor_workspaces w JOIN users u ON u.id=w.tutor_id
+            JOIN tutor_workspace_members m ON m.workspace_id=w.id
+            WHERE w.status='active' AND m.user_id=? AND m.status<>'left'
+            AND NOT EXISTS(SELECT 1 FROM class_sessions cs WHERE cs.workspace_id=w.id AND cs.status IN ('scheduled','live'))
+            ORDER BY w.created_at DESC""",(g.user['id'],)).fetchall()
     if role=='teacher':
         eligible_sessions=c.execute("""SELECT s.*,st.display_name AS student_name FROM tutor_sessions s JOIN users st ON st.id=s.student_id
             WHERE s.tutor_id=? AND s.status='in_progress' AND s.pedagogical_stage='live'
@@ -7333,6 +7395,163 @@ def workspaces_page():
             c.commit(); flash(f"Salon privé lié à la séance payée. Code envoyé à l’élève : {code}.",'success')
             return redirect(url_for('workspace_detail',workspace_id=wid))
     return render_template('workspaces.html',workspaces=active,eligible_sessions=eligible_sessions)
+
+
+@app.route('/class-sessions', methods=['GET', 'POST'])
+@login_required
+def class_sessions_page():
+    """Simple scheduling hub for tutors/owner; learners see personal invitations."""
+    c = get_db()
+    cleanup_expired_workspaces(c)
+    role = g.user['role']
+    can_schedule = role in ('teacher', 'owner')
+    candidates = []
+    if can_schedule:
+        candidates = c.execute("SELECT id,display_name,username,is_verified,EXISTS(SELECT 1 FROM user_profile_photos ph WHERE ph.user_id=users.id) AS has_profile_photo FROM users WHERE status='approved' AND role='learner' ORDER BY display_name LIMIT 500").fetchall()
+
+    if request.method == 'POST':
+        if not can_schedule:
+            abort(403)
+        title = request.form.get('title', '').strip()[:140]
+        subject = request.form.get('subject', '').strip()[:100]
+        description = request.form.get('description', '').strip()[:1500]
+        try:
+            scheduled_at = parse_class_schedule(request.form.get('scheduled_at'))
+            duration = validate_class_duration(request.form.get('duration_minutes', '60'))
+            invite_ids = normalize_class_invite_ids(request.form.getlist('invite_user_ids'), maximum=30)
+        except ValueError as exc:
+            flash(str(exc), 'danger')
+            return redirect(url_for('class_sessions_page'))
+        if len(title) < 4 or len(subject) < 2:
+            flash('Donne un titre et une matière suffisamment précis.', 'danger')
+            return redirect(url_for('class_sessions_page'))
+        if not invite_ids:
+            flash('Choisis au moins un élève à inviter par message.', 'warning')
+            return redirect(url_for('class_sessions_page'))
+        placeholders = ','.join('?' for _ in invite_ids)
+        invitees = c.execute(f"SELECT id,display_name,role FROM users WHERE status='approved' AND role='learner' AND id IN ({placeholders})", invite_ids).fetchall()
+        if len(invitees) != len(invite_ids):
+            flash('Un ou plusieurs élèves ne sont plus disponibles pour une invitation.', 'danger')
+            return redirect(url_for('class_sessions_page'))
+
+        stamp = now()
+        access_code = secrets.token_urlsafe(7).replace('-', '').replace('_', '')[:9].upper()
+        workspace_cur = c.execute("""INSERT INTO tutor_workspaces(name,subject,description,tutor_id,access_code,status,created_at,tutor_seen_at,tutor_session_id)
+            VALUES(?,?,?,?,?,'active',?,?,NULL)""", (title, subject, description, g.user['id'], access_code, stamp, stamp))
+        workspace_id = int(workspace_cur.lastrowid)
+        class_cur = c.execute("""INSERT INTO class_sessions(workspace_id,created_by,title,subject,description,scheduled_at,duration_minutes,status,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,'scheduled',?,?)""", (workspace_id, g.user['id'], title, subject, description, scheduled_at, duration, stamp, stamp))
+        class_session_id = int(class_cur.lastrowid)
+        join_url = request.url_root.rstrip('/') + url_for('class_session_join', session_id=class_session_id)
+        date_label = scheduled_at.replace('T', ' ')[:16] + ' UTC'
+        invited_names = []
+        for person in invitees:
+            uid = int(person['id'])
+            c.execute("INSERT INTO tutor_workspace_members(workspace_id,user_id,invited_by,joined_at,status) VALUES(?,?,?,?, 'invited')",
+                      (workspace_id, uid, g.user['id'], stamp))
+            invite_message = (f"INVITATION À UNE SÉANCE EN VISIO\n{title}\nMatière : {subject}\nDébut : {date_label}\nDurée : {duration} min\n\nOuvre le bouton « Rejoindre la séance » dans ce message pour entrer dans la salle.\n{join_url}")
+            c.execute('INSERT INTO direct_messages(sender_id,recipient_id,message,created_at,read_at) VALUES(?,?,?,?,NULL)',
+                      (g.user['id'], uid, invite_message, stamp))
+            create_notification(c, uid, 'class_session_invite', f"Invitation à « {title} »",
+                f"{g.user['display_name']} t’invite à une séance {subject}, le {date_label}. Appuie ici pour rejoindre la salle.",
+                url_for('class_session_join', session_id=class_session_id),
+                f"class-session-invite:{class_session_id}:{uid}")
+            invited_names.append(person['display_name'])
+        log_action('class_session_scheduled', 'class_session', class_session_id,
+                   f"workspace={workspace_id}; invitees={len(invitees)}; scheduled_at={scheduled_at}")
+        c.commit()
+        flash(f"Séance programmée. {len(invitees)} invitation(s) envoyée(s) par message privé et notification.", 'success')
+        return redirect(url_for('class_sessions_page') + f'#class-session-{class_session_id}')
+
+    if role in ('teacher', 'owner'):
+        if role == 'owner':
+            rows = c.execute("""SELECT cs.*,w.access_code,w.status AS workspace_status,u.display_name AS host_name,
+                (SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=cs.workspace_id AND m.status<>'left') AS invite_count,
+                COALESCE((SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=cs.workspace_id AND m.status='active'),0) AS joined_count
+                FROM class_sessions cs LEFT JOIN tutor_workspaces w ON w.id=cs.workspace_id JOIN users u ON u.id=cs.created_by
+                ORDER BY CASE cs.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,cs.scheduled_at DESC LIMIT 100""").fetchall()
+        else:
+            rows = c.execute("""SELECT cs.*,w.access_code,w.status AS workspace_status,u.display_name AS host_name,
+                (SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=cs.workspace_id AND m.status<>'left') AS invite_count,
+                COALESCE((SELECT COUNT(*) FROM tutor_workspace_members m WHERE m.workspace_id=cs.workspace_id AND m.status='active'),0) AS joined_count
+                FROM class_sessions cs LEFT JOIN tutor_workspaces w ON w.id=cs.workspace_id JOIN users u ON u.id=cs.created_by
+                WHERE cs.created_by=? ORDER BY CASE cs.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,cs.scheduled_at DESC LIMIT 100""", (g.user['id'],)).fetchall()
+    else:
+        rows = c.execute("""SELECT cs.*,w.access_code,w.status AS workspace_status,u.display_name AS host_name,
+            m.status AS my_invite_status,
+            (SELECT COUNT(*) FROM tutor_workspace_members m2 WHERE m2.workspace_id=cs.workspace_id AND m2.status<>'left') AS invite_count,
+            COALESCE((SELECT COUNT(*) FROM tutor_workspace_members m2 WHERE m2.workspace_id=cs.workspace_id AND m2.status='active'),0) AS joined_count
+            FROM class_sessions cs JOIN tutor_workspaces w ON w.id=cs.workspace_id
+            JOIN tutor_workspace_members m ON m.workspace_id=cs.workspace_id AND m.user_id=?
+            JOIN users u ON u.id=cs.created_by WHERE m.status<>'left'
+            ORDER BY CASE cs.status WHEN 'live' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,cs.scheduled_at DESC LIMIT 100""", (g.user['id'],)).fetchall()
+    default_time = (datetime.now(timezone.utc) + timedelta(days=1)).strftime('%Y-%m-%dT%H:%M')
+    return render_template('class_sessions.html', class_sessions=rows, candidates=candidates,
+                           can_schedule=can_schedule, default_scheduled_at=default_time)
+
+
+@app.route('/class-sessions/<int:session_id>/join')
+@login_required
+def class_session_join(session_id):
+    c = get_db()
+    cleanup_expired_workspaces(c)
+    item = c.execute("""SELECT cs.*,w.id AS room_id,w.tutor_id,w.status AS room_status
+        FROM class_sessions cs JOIN tutor_workspaces w ON w.id=cs.workspace_id WHERE cs.id=?""", (session_id,)).fetchone()
+    if not item or item['status'] in ('cancelled', 'completed') or item['room_status'] != 'active':
+        flash('Cette séance n’est plus disponible.', 'warning')
+        return redirect(url_for('class_sessions_page'))
+    is_host = int(g.user['id']) == int(item['created_by'])
+    member = _workspace_member(c, int(item['room_id']), int(g.user['id']))
+    is_owner = g.user['role'] == 'owner'
+    is_invited = bool(member and member['status'] in ('invited', 'active'))
+    if not (is_host or is_invited or (is_owner and item['status'] == 'live')):
+        abort(403)
+    start = utc_datetime(item['scheduled_at'])
+    current = datetime.now(timezone.utc)
+    earliest = start - timedelta(minutes=30 if is_host else 10) if start else current
+    if current < earliest:
+        flash('La salle sera accessible 30 minutes avant le début pour le tuteur et 10 minutes avant pour les élèves.', 'info')
+        return redirect(url_for('class_sessions_page') + f'#class-session-{session_id}')
+    if is_host and item['status'] == 'scheduled':
+        c.execute("UPDATE class_sessions SET status='live',updated_at=? WHERE id=?", (now(), session_id))
+    if is_invited and member['status'] == 'invited':
+        c.execute("UPDATE tutor_workspace_members SET status='active',joined_at=? WHERE workspace_id=? AND user_id=?",
+                  (now(), item['room_id'], g.user['id']))
+    values = session.get('vc_workspace_verified', [])
+    values = values if isinstance(values, list) else []
+    values.append(int(item['room_id']))
+    session['vc_workspace_verified'] = list(set(values))[-50:]
+    c.execute('UPDATE tutor_workspaces SET tutor_seen_at=? WHERE id=?', (now(), item['room_id']))
+    c.commit()
+    return redirect(url_for('workspace_detail', workspace_id=item['room_id']))
+
+
+@app.route('/class-sessions/<int:session_id>/cancel', methods=['POST'])
+@login_required
+def class_session_cancel(session_id):
+    c = get_db()
+    item = c.execute("""SELECT cs.*,w.id AS room_id FROM class_sessions cs
+        LEFT JOIN tutor_workspaces w ON w.id=cs.workspace_id WHERE cs.id=?""", (session_id,)).fetchone()
+    if not item:
+        abort(404)
+    if int(item['created_by']) != int(g.user['id']) and g.user['role'] != 'owner':
+        abort(403)
+    if item['status'] not in ('scheduled', 'live'):
+        flash('Cette séance ne peut plus être annulée.', 'warning')
+        return redirect(url_for('class_sessions_page'))
+    stamp = now()
+    c.execute("UPDATE class_sessions SET status='cancelled',updated_at=? WHERE id=?", (stamp, session_id))
+    if item['room_id']:
+        c.execute("UPDATE tutor_workspaces SET status='closed',closed_at=? WHERE id=?", (stamp, item['room_id']))
+        recipients = c.execute("SELECT user_id FROM tutor_workspace_members WHERE workspace_id=? AND status<>'left'", (item['room_id'],)).fetchall()
+        for recipient in recipients:
+            create_notification(c, recipient['user_id'], 'class_session_cancelled', 'Séance annulée',
+                f"La séance « {item['title']} » a été annulée par son organisateur.",
+                url_for('class_sessions_page'), f"class-session-cancelled:{session_id}:{recipient['user_id']}")
+    log_action('class_session_cancelled', 'class_session', session_id, 'cancelled_by=' + str(g.user['id']))
+    c.commit()
+    flash('Séance annulée. Les élèves invités ont été informés.', 'success')
+    return redirect(url_for('class_sessions_page'))
 
 @app.route('/session-test')
 @login_required
@@ -7386,6 +7605,19 @@ def workspace_detail(workspace_id):
     workspace_members=c.execute('SELECT m.status,u.display_name,u.role,u.username FROM tutor_workspace_members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? ORDER BY u.display_name',(workspace_id,)).fetchall()
     if request.method=='POST' and request.form.get('action')=='leave':
         if tutor_access:
+            planned = c.execute("SELECT id,title FROM class_sessions WHERE workspace_id=? AND status IN ('scheduled','live') ORDER BY id DESC LIMIT 1", (workspace_id,)).fetchone()
+            if planned:
+                stamp = now()
+                c.execute("UPDATE class_sessions SET status='completed',updated_at=? WHERE id=?", (stamp, planned['id']))
+                c.execute("UPDATE tutor_workspaces SET status='closed',closed_at=? WHERE id=?", (stamp, workspace_id))
+                recipients = c.execute("SELECT user_id FROM tutor_workspace_members WHERE workspace_id=? AND status<>'left'", (workspace_id,)).fetchall()
+                for recipient in recipients:
+                    create_notification(c, recipient['user_id'], 'class_session_completed', 'Séance terminée',
+                        f"La séance « {planned['title']} » a été clôturée par son organisateur.",
+                        url_for('class_sessions_page'), f"class-session-finished:{planned['id']}:{recipient['user_id']}")
+                log_action('class_session_completed', 'class_session', planned['id'], 'ended_by_host=true')
+                c.commit(); session['vc_workspace_verified']=[x for x in session.get('vc_workspace_verified',[]) if x!=workspace_id]
+                flash('Séance terminée. Les invitations et le suivi restent conservés.', 'success'); return redirect(url_for('class_sessions_page'))
             _delete_workspace(c,workspace,'Le tuteur a quitté le salon : tous les membres ont été déconnectés et les fichiers temporaires supprimés.')
             c.commit(); session['vc_workspace_verified']=[x for x in session.get('vc_workspace_verified',[]) if x!=workspace_id]
             flash('Salon fermé et supprimé avec ses fichiers temporaires.','success'); return redirect(url_for('workspaces_page'))
@@ -7408,7 +7640,8 @@ def workspace_detail(workspace_id):
             log_action('workspace_message_sent','tutor_workspace',workspace_id,'contenu omis du journal'); c.commit()
         return redirect(url_for('workspace_detail',workspace_id=workspace_id))
     live_call_candidates=c.execute("SELECT id,display_name,role FROM users WHERE status='approved' AND (id=? OR id IN (SELECT user_id FROM tutor_workspace_members WHERE workspace_id=? AND status='active')) ORDER BY display_name",(workspace['tutor_id'],workspace_id)).fetchall()
-    return render_template('workspace_detail.html',workspace=workspace,messages=messages,files=files,tutor_access=tutor_access,oversight_access=oversight_access,oversight_only=oversight_only,workspace_members=workspace_members,live_call_context_type='workspace',live_call_context_id=workspace_id,live_call_candidates=live_call_candidates)
+    planned_class_session = c.execute("SELECT * FROM class_sessions WHERE workspace_id=? ORDER BY id DESC LIMIT 1", (workspace_id,)).fetchone()
+    return render_template('workspace_detail.html',workspace=workspace,messages=messages,files=files,tutor_access=tutor_access,oversight_access=oversight_access,oversight_only=oversight_only,workspace_members=workspace_members,planned_class_session=planned_class_session,live_call_context_type='workspace',live_call_context_id=workspace_id,live_call_candidates=live_call_candidates)
 
 @app.route('/workspaces/<int:workspace_id>/heartbeat',methods=['POST'])
 @login_required
@@ -10302,6 +10535,7 @@ def _live_call_end(c, call_id, reason='Appel terminé.'):
     # Signalling packets contain connection metadata, not recordings. Delete them when the call is over.
     c.execute('DELETE FROM live_call_signals WHERE call_id=?', (call_id,))
     c.execute('DELETE FROM live_call_annotations WHERE call_id=?', (call_id,))
+    c.execute('DELETE FROM live_call_chat_messages WHERE call_id=?', (call_id,))
     log_action('live_call_ended', 'live_call', call_id, f'mode={call["media_mode"]}; duration_seconds={overall_duration}; reason={reason[:160]}')
 
 
@@ -10764,6 +10998,53 @@ def live_call_annotations_api(call_id):
         items.append({'id': int(row['id']), 'sender_id': int(row['sender_id']), 'kind': row['annotation_type'], 'payload': payload})
     c.commit()
     return jsonify({'ok': True, 'ended': False, 'annotations': items, 'next_id': max([after_id] + [int(row['id']) for row in rows])})
+
+
+@app.route('/api/live-calls/<int:call_id>/chat', methods=['GET', 'POST'])
+@login_required
+def live_call_chat_api(call_id):
+    """Ephemeral text chat available only to joined meeting participants."""
+    c = get_db()
+    call = c.execute('SELECT * FROM live_calls WHERE id=?', (call_id,)).fetchone()
+    participant = c.execute("SELECT status FROM live_call_participants WHERE call_id=? AND user_id=?", (call_id, g.user['id'])).fetchone()
+    if not call or not participant:
+        abort(404)
+    call = _live_call_refresh(c, call_id, touched_user_id=g.user['id'])
+    if not call or call['status'] == 'ended':
+        c.commit()
+        return jsonify({'ok': True, 'ended': True, 'messages': [], 'next_id': 0})
+    if participant['status'] != 'joined':
+        return jsonify({'ok': False, 'error': 'Rejoins la réunion pour accéder au chat.'}), 403
+    if request.method == 'POST':
+        data = request.get_json(silent=True) or {}
+        message = str(data.get('message', '')).strip()
+        if not message:
+            return jsonify({'ok': False, 'error': 'Écris un message avant de l’envoyer.'}), 400
+        if len(message) > 2000:
+            return jsonify({'ok': False, 'error': 'Le message est limité à 2 000 caractères.'}), 413
+        stamp = now()
+        cur = c.execute('INSERT INTO live_call_chat_messages(call_id,sender_id,message,created_at) VALUES(?,?,?,?)',
+                        (call_id, g.user['id'], message, stamp))
+        c.commit()
+        sender = c.execute("""SELECT u.display_name,u.is_verified,
+            EXISTS(SELECT 1 FROM user_profile_photos ph WHERE ph.user_id=u.id) AS has_profile_photo
+            FROM users u WHERE u.id=?""", (g.user['id'],)).fetchone()
+        return jsonify({'ok': True, 'message': {'id': int(cur.lastrowid), 'sender_id': int(g.user['id']),
+            'display_name': sender['display_name'] if sender else g.user['display_name'],
+            'is_verified': bool(sender['is_verified']) if sender else False,
+            'has_profile_photo': bool(sender['has_profile_photo']) if sender else False,
+            'message': message, 'created_at': stamp}}), 201
+    try:
+        after_id = max(0, int(request.args.get('after_id', '0')))
+    except (TypeError, ValueError):
+        after_id = 0
+    rows = c.execute("""SELECT m.id,m.sender_id,m.message,m.created_at,u.display_name,u.is_verified,
+        EXISTS(SELECT 1 FROM user_profile_photos ph WHERE ph.user_id=u.id) AS has_profile_photo
+        FROM live_call_chat_messages m JOIN users u ON u.id=m.sender_id
+        WHERE m.call_id=? AND m.id>? ORDER BY m.id LIMIT 100""", (call_id, after_id)).fetchall()
+    messages = [{key: row[key] for key in row.keys()} for row in rows]
+    return jsonify({'ok': True, 'ended': False, 'messages': messages,
+                    'next_id': max([after_id] + [int(row['id']) for row in rows])})
 
 
 @app.route('/api/live-calls/<int:call_id>/leave', methods=['POST'])

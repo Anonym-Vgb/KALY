@@ -1,3 +1,14 @@
+## 2.7.0 — Parcours des réunions et programmation simple (12 décembre 2026)
+
+- Accès direct « Programmer une séance » pour les tuteurs et le propriétaire dans l’en-tête, le menu Réunions & salles, le tableau de bord et les pages de tutorat.
+- Accès « Mes invitations » pour les élèves ; messages privés avec lien d’accès converti en bouton « Rejoindre la séance » et notification associée.
+- Clarification de la page de programmation : date/heure du Burkina Faso (UTC), sélection et recherche d’élèves, compteur et limites d’invitation.
+- Harmonisation du libellé « Salle de session test » dans la navigation et les raccourcis.
+- Rangement des modules propriétaire dans des sous-groupes et accès par ancres aux sections commerciales.
+- Correctif de syntaxe dans la clôture automatique des séances, sans modification de logique métier.
+- Aucune nouvelle variable Render, aucune migration destructive et aucune modification des identifiants ExpressTURN.
+- Validation statique et tests de contrats ciblés ; aucun test d’appel réel à deux appareils ni exécution de l’application Flask dans cet environnement.
+
 ## 2.6.0 — 12 décembre 2026
 
 - Réorganisation de la navigation en espaces explicites : Salles & visio, Apprendre, Communauté, Compétitions, Tutorat, Ressources et compte.
