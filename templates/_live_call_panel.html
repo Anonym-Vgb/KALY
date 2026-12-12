@@ -1,6 +1,7 @@
 <section class="live-call-panel panel" data-live-call-panel
   data-context-type="{{ live_call_context_type }}"
   data-context-id="{{ live_call_context_id }}"
+  data-initial-call-id="{{ meeting_call_id|default(0) }}"
   data-current-user-id="{{ current_user.id }}"
   data-context-api="{{ url_for('live_call_context_api') }}"
   data-ice-servers-api="{{ url_for('live_call_ice_servers_api') }}"
@@ -20,6 +21,7 @@
     <span class="live-call-status-chip" data-live-call-badge>Prêt</span>
   </header>
   <p class="live-call-network-status" data-live-call-network-status role="status">Vérification de la connexion audio/vidéo…</p>
+  {% if meeting_page|default(false) %}<button class="button secondary small meeting-audio-unlock" type="button" data-meeting-audio-unlock hidden>Activer le son des participants</button>{% endif %}
   <div class="live-call-create" data-live-call-create>
     {% if live_call_candidates %}
     <details class="live-call-invite-picker" {% if live_call_context_type in ['direct','tutor_session'] %}open{% endif %}>

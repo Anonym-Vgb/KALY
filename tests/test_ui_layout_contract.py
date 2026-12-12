@@ -62,7 +62,7 @@ def test_tutor_review_console_uses_responsive_cards_and_wrapped_copy():
 
 def test_stylesheet_cache_key_is_bumped_for_the_new_layout():
     source = (TEMPLATES / 'base.html').read_text(encoding='utf-8')
-    assert "filename='style.css') }}?v=2.7.0" in source
+    assert "filename='style.css') }}?v=3.0.0" in source
 
 
 def test_public_tutor_profile_displays_approved_description_without_private_files():

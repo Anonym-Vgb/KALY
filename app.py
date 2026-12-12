@@ -2079,7 +2079,7 @@ def prevent_stale_session_pages(response):
     response.headers.setdefault('Referrer-Policy', 'no-referrer')
     response.headers.setdefault('X-Content-Type-Options', 'nosniff')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
-    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()')
+    response.headers.setdefault('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()')
     response.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin')
     if app.config.get('SESSION_COOKIE_SECURE'):
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
@@ -10694,11 +10694,15 @@ def meeting_room(call_id):
     call = c.execute('SELECT * FROM live_calls WHERE id=?', (call_id,)).fetchone()
     member = c.execute('SELECT status FROM live_call_participants WHERE call_id=? AND user_id=?',
                        (call_id, int(g.user['id']))).fetchone()
-    if not call or not member or member['status'] not in ('invited', 'postponed', 'joined'):
-        abort(404)
+    if not call:
+        flash('Cette réunion n’est plus disponible. Tu as été redirigé vers le tableau de bord.', 'info')
+        return redirect(url_for('dashboard'))
+    if not member or member['status'] not in ('invited', 'postponed', 'joined'):
+        flash('Tu as quitté cette réunion ou ton invitation n’est plus active.', 'info')
+        return redirect(url_for('dashboard'))
     if call['status'] == 'ended':
         flash('Cette réunion est terminée.', 'info')
-        return redirect(url_for('session_test_room'))
+        return redirect(url_for('dashboard'))
     if call['context_type'] == 'direct':
         other = c.execute('SELECT user_id FROM live_call_participants WHERE call_id=? AND user_id<>? ORDER BY user_id LIMIT 1',
                           (call_id, int(g.user['id']))).fetchone()
@@ -10711,7 +10715,7 @@ def meeting_room(call_id):
     c.commit()
     return render_template('meeting_room.html',
                            meeting_call_id=call_id,
-                           context_return_url=context.get('notification_url', url_for('session_test_room')),
+                           context_return_url=url_for('dashboard'),
                            meeting_title=context.get('title', 'Réunion KALYTRON'),
                            live_call_context_type=context['type'],
                            live_call_context_id=context['id'],
@@ -11070,7 +11074,10 @@ def live_call_chat_api(call_id):
 def live_call_leave_api(call_id):
     c = get_db(); data = request.get_json(silent=True) or {}; call = c.execute('SELECT * FROM live_calls WHERE id=?',(call_id,)).fetchone()
     participant = c.execute('SELECT * FROM live_call_participants WHERE call_id=? AND user_id=?',(call_id,g.user['id'])).fetchone()
-    if not call or not participant: abort(404)
+    # Idempotent leave: stale tabs, double-clicks and already-closed calls must not
+    # turn a successful local exit into an HTTP 404.
+    if not call: return jsonify({'ok': True, 'ended': True, 'already_closed': True})
+    if not participant: return jsonify({'ok': True, 'ended': call['status'] == 'ended', 'already_left': True})
     if call['status'] == 'ended': return jsonify({'ok': True, 'ended': True})
     stamp = now()
     end_call = bool(data.get('end_call')) and int(call['initiator_id']) == int(g.user['id'])

@@ -5,7 +5,7 @@
   <header class="meeting-room-header">
     <a class="meeting-brand" href="{{ url_for('index') }}"><img src="{{ url_for('static',filename='campus-numerique.svg') }}" alt="" width="38" height="38"><span><b>KALYTRON</b><small>RÉUNION EN DIRECT</small></span></a>
     <div class="meeting-room-title"><strong>{{ meeting_title }}</strong><small>Appel privé · aucun enregistrement</small></div>
-    <a class="meeting-return-link" href="{{ context_return_url if context_return_url is defined else url_for('session_test_room') }}">Quitter la salle</a>
+    <button class="meeting-return-link" type="button" data-meeting-leave>Quitter la réunion</button>
   </header>
   <div class="meeting-room-body">
     <div class="meeting-room-content">
@@ -16,7 +16,5 @@
 {% endblock %}
 {% block scripts %}
 {% include '_live_call_script.html' %}
-<script>
-(()=>{document.querySelectorAll('[data-meeting-return]').forEach(a=>a.addEventListener('click',e=>{if(!confirm('Quitter la salle de réunion ?'))e.preventDefault();}));})();
-</script>
+
 {% endblock %}

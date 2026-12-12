@@ -1,6 +1,22 @@
 # KALYTRON Learning
 
-Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 2.7.1.**
+Plateforme académique Flask destinée aux apprenants, formateurs et à l’administration. **Version 3.0.0.**
+
+## 3.0.0 — Fiabilité audio, navigation et interface adaptative
+
+- Correction du bouton d’activation audio distant : une vidéo muette qui démarre ne masque plus une piste audio bloquée.
+- Gestion de l’état de lecture par participant pour conserver le contrôle audio tant qu’une piste distante est bloquée.
+- Redirection vers le tableau de bord pour les réunions supprimées ou devenues indisponibles.
+- Cache-busting global des feuilles de style, viewport mobile avec zones de sécurité et couche responsive/accessibilité partagée.
+- Politique de permissions navigateur compatible avec caméra, microphone et partage d’écran same-origin.
+- Voir `RAPPORT_KALYTRON_3.0.0.md` pour l’audit, les tests et les limites de validation. Utilise aussi `CHECKLIST_VALIDATION_3.0.0.md` pour les essais après déploiement.
+
+
+## 2.8.0 — Audio WebRTC, sortie de réunion et ergonomie mobile
+
+La réception audio utilise maintenant une piste de lecture dédiée par participant, séparée du flux vidéo, avec une action explicite pour déverrouiller la lecture lorsque le navigateur applique sa politique d’autoplay. La capture locale exige une piste microphone active et la signalisation initialise les serveurs ICE avant la réponse à une invitation. La sortie d’une réunion est idempotente : le bouton de sortie envoie la demande de départ, arrête les médias locaux puis revient au tableau de bord ; une réunion déjà clôturée ou une ancienne adhésion ne provoque plus de page 404. La salle de réunion a été rééquilibrée sur téléphone : scène média prioritaire, barre de commandes compacte et défilante, respect des zones de sécurité iOS/Android, panneau latéral dimensionné pour les petits écrans.
+
+La correction audio est une amélioration de la gestion des pistes et de la lecture ; elle ne peut pas être certifiée sans essai réel sur deux appareils et deux réseaux. Le test de l’ensemble de l’application reste bloqué dans l’environnement de préparation faute de Flask installé.
 
 ## 2.7.1 — Accès aux salles, appels et atelier C
 

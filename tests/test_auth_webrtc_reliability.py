@@ -42,7 +42,15 @@ def test_live_call_uses_turn_when_available_and_reports_missing_turn():
     assert "Relais ${providerName} configuré" in SCRIPT
 
 
-def test_remote_audio_and_video_tracks_share_one_remote_stream():
-    assert "tile.__stream=new MediaStream()" in SCRIPT
-    assert "stream.addTrack(e.track)" in SCRIPT
-    assert "Activer le son" in SCRIPT
+def test_remote_audio_and_video_tracks_use_separate_media_elements():
+    assert "tile.__videoStream=new MediaStream()" in SCRIPT
+    assert "tile.__audioStream=new MediaStream()" in SCRIPT
+    assert "stream.addTrack(track)" in SCRIPT
+    assert "document.createElement('audio')" in SCRIPT
+    assert "Activer le son des participants" in SCRIPT
+
+
+def test_muted_video_autoplay_cannot_hide_blocked_remote_audio_control():
+    assert "if(track.kind==='audio')playRemoteAudio(media);" in SCRIPT
+    assert "else if(media?.play)media.play().catch(()=>{});" in SCRIPT
+    assert "function playRemoteAudio(audio)" in SCRIPT

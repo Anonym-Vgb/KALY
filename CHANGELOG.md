@@ -1,3 +1,28 @@
+# KALYTRON Learning — Journal des modifications
+
+## 3.0.0 — Refonte de fiabilité et expérience multi-écran
+
+- Correction du contrôle de lecture audio distant : une vidéo muette qui démarre ne masque plus le bouton d’activation du son lorsque le navigateur bloque l’audio.
+- Le bouton d’activation audio vérifie les pistes distantes réellement actives et signale les pistes encore indisponibles.
+- Les réunions dont l’identifiant n’existe plus redirigent vers le tableau de bord avec un message explicite au lieu d’une page 404 orpheline.
+- Les styles partagés disposent d’un nouveau cache-busting 3.0.0 ; le viewport mobile prend en charge les zones de sécurité des écrans à encoche.
+- La politique Permissions-Policy autorise explicitement le partage d’écran dans le contexte du site.
+- Ajout d’une couche CSS responsive et accessible commune aux pages du campus.
+
+# KALYTRON Learning 2.8.0 — 12 décembre 2026
+
+- Réception audio distante isolée dans un élément audio dédié par participant ; la vidéo reste muette pour éviter les conflits de lecture et les doubles sorties sonores.
+- Action « Activer le son des participants » affichée si le navigateur bloque l’autoplay audio ; le clic utilisateur relance explicitement la lecture.
+- Vérification de la présence d’une piste microphone locale active avant d’entrer en appel ; seules les pistes actives sont ajoutées aux peer connections.
+- Chargement des paramètres ICE avant qu’un invité confirme son entrée.
+- Le bouton « Quitter la réunion » déclenche désormais la sortie WebRTC et la mise à jour serveur au lieu de suivre simplement un lien de retour.
+- API de sortie idempotente pour les onglets périmés, doubles clics et appels déjà clôturés.
+- Une ancienne réunion quittée ou terminée renvoie vers le tableau de bord au lieu d’afficher une page 404.
+- Salle visio rééquilibrée : scène média prioritaire, vignettes plus propres, barre de commandes mobile compacte et défilante, panneau latéral adapté aux petits écrans et safe areas mobiles.
+- Aucun changement de variable Render, aucun changement des identifiants ExpressTURN et aucune migration destructive.
+- 19 tests de contrat/régression ciblés réussis ; compilation Python, vérification syntaxique JavaScript et équilibre des accolades CSS validés.
+- La suite pytest complète n’a pas pu être collectée : Flask est absent de l’environnement de préparation. Aucun appel réel entre deux appareils n’a été exécuté.
+
 # KALYTRON Learning 2.7.1 — 12 décembre 2026
 
 - Accès immédiat aux salles de cours après création ; date facultative et accès par code privé pour les comptes approuvés.

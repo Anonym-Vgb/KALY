@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2b1731">
   <meta name="color-scheme" content="light dark">
   <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -20,9 +20,10 @@
     @media(max-width:700px){.campus-live-indicator{padding:.35rem}.campus-live-indicator .live-label{display:none}}
   </style>
   <title>{% block title %}KALYTRON Learning — Apprendre, pratiquer, progresser{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2.7.0">
-  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=2.6.0">{% endif %}
-  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=2.6.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='navigation_refinement.css') }}?v=2.7.0">{% if request.endpoint=='class_sessions_page' %}<link rel="stylesheet" href="{{ url_for('static',filename='session_planner.css') }}?v=2.7.0">{% endif %}{% if request.endpoint=='meeting_room' %}<link rel="stylesheet" href="{{ url_for('static',filename='meeting.css') }}?v=2.7.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='release_271_polish.css') }}?v=2.7.1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3.0.0">
+  {% if current_user and current_user.status=='approved' %}<link rel="stylesheet" href="{{ url_for('static', filename='governance.css') }}?v=3.0.0">{% endif %}
+  {% if current_user and current_user.role=='owner' and request.endpoint in ['owner_control_center','owner_commerce','owner_commerce_tracking'] %}<link rel="stylesheet" href="{{ url_for('static', filename='owner_suite.css') }}?v=3.0.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='navigation_refinement.css') }}?v=3.0.0">{% if request.endpoint=='class_sessions_page' %}<link rel="stylesheet" href="{{ url_for('static',filename='session_planner.css') }}?v=3.0.0">{% endif %}{% if request.endpoint=='meeting_room' %}<link rel="stylesheet" href="{{ url_for('static',filename='meeting.css') }}?v=3.0.0">{% endif %}<link rel="stylesheet" href="{{ url_for('static',filename='release_271_polish.css') }}?v=3.0.0">
+  <link rel="stylesheet" href="{{ url_for('static', filename='kalytron_300_refinement.css') }}?v=3.0.0">
   <style>
     .session-checklist-form,.checklist-question,.interactive-question{border:1px solid var(--line,#dce4ef);border-radius:13px;padding:.9rem;margin:.7rem 0;min-width:0}
     .checklist-question legend,.interactive-question legend{padding:0 .35rem;font-weight:700}
